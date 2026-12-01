@@ -96,7 +96,8 @@
       }
     ],
     "model": {
-      "device": "ac"
+      "device": "ac",
+      "layer": "wall"
     }
   },
   {
@@ -119,7 +120,8 @@
       }
     ],
     "model": {
-      "device": "curtain"
+      "device": "curtain",
+      "layer": "wall"
     }
   },
   {
@@ -159,7 +161,8 @@
       }
     ],
     "model": {
-      "device": "socket"
+      "device": "socket",
+      "layer": "wall"
     }
   },
   {

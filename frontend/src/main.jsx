@@ -6,7 +6,7 @@ import {Inventory,Scenes,Environment,Cleaning,Logs} from './Pages.jsx';
 import {Assistant,Backup} from './Household.jsx';
 import {Modal,FeedbackContext} from './Common.jsx';
 import {ItemEditor,RoomEditor,SceneEditor,WallEditor,Steps} from './Editors.jsx';
-import {turn} from './layout.js';
+import {place,turn} from './layout.js';
 import {api,word} from './api.js';
 import './style.css';
 
@@ -57,7 +57,13 @@ function App(){
   const close=()=>{dialogSerial.current++;setDialog(null);};
   const editItem=item=>setDialog({kind:'item',item}), editRoom=room=>setDialog({kind:'room',room}), editScene=scene=>setDialog({kind:'scene',scene});
   const remove=(group,id,name)=>setDialog({kind:'delete',group,id,name});
-  const rotate=item=>mutate('/items/'+item.id,'PATCH',{rotation:turn(item.rotation+15)},'朝向已保存');
+  function rotate(item){
+    const type=home.types.find(t=>t.id===item.typeId), rotation=turn(item.rotation+15);
+    return run(()=>{
+      place(home,type,item.x,item.y,rotation,item.id,true);
+      return mutate('/items/'+item.id,'PATCH',{rotation},'朝向已保存');
+    });
+  }
   function showScene(scene){if(!scene)return;const ticket=++dialogSerial.current;run(async()=>{const forecast=await api('/scenes/'+scene.id+'/preview');if(ticket===dialogSerial.current)setDialog({kind:'forecast',forecast});});}
   if(!ready)return <main className="loading"><Brand/><p>正在连接家庭工作台…</p></main>;
   if(!auth||!home)return <Login onLogin={login} error={error}/>;

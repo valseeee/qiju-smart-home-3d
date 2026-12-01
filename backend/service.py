@@ -85,7 +85,7 @@ class Home:
         item={'id':previous.get('id') or ident or uid(),'name':text(values.get('name'),'名称'),
               'typeId':type_id,'roomId':room_id,'x':number(values.get('x'),0,12,'横坐标'),
               'y':number(values.get('y'),0,8,'纵坐标'),
-              'rotation':number(values.get('rotation',0),0,359,'旋转角度'),
+              'rotation':number(values.get('rotation',0),0,360,'旋转角度')%360,
               'connection':connection,'state':{c['key']:c['initial'] for c in self.types[type_id]['capabilities']},
               'updatedAt':time.time(),'holdUntil':0}
         if previous:

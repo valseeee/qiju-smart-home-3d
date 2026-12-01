@@ -23,8 +23,8 @@ export function ItemEditor({item,home,mutate,close,onSelect}) {
     <Field label="物品名称" key={item?.id||tid} name="name" defaultValue={item?.name||t.name} maxLength={48} required/>
     <div className="fields"><Field label="模型类型"><select value={tid} disabled={!!item} onChange={e=>typeId(e.target.value)}>{home.types.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
     <Field label="所属房间"><select name="roomId" value={rid} onChange={e=>roomId(e.target.value)}>{home.rooms.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
-    {[['x','横坐标 m',room.x+room.width/2,12],['y','纵坐标 m',room.y+room.depth/2,8],['rotation','朝向 °',0,359]].map(([k,n,v,max])=>
-      <Field key={k+rid} label={n} name={k} type="number" min="0" max={max} step="any" defaultValue={item?.roomId===rid?item[k]:v} required/>)}
+    {[['x','横坐标 m',room.x+room.width/2,12],['y','纵坐标 m',room.y+room.depth/2,8],['rotation','朝向 °',item?.rotation??0,360]].map(([k,n,v,max])=>
+      <Field key={k==='rotation'?k:k+rid} label={n} name={k} type="number" min="0" max={max} step="any" defaultValue={item?.roomId===rid?item[k]:v} required/>)}
     <Field label="模拟连接"><select name="connection" defaultValue={item?.connection||'online'}><option value="online">在线</option><option value="offline">离线</option><option value="timeout">超时</option></select></Field></div><footer><button className="primary">保存物品</button></footer></form></Modal>;
 }
 export function WallEditor({wall,mutate,close,remove}){

@@ -52,7 +52,7 @@ export function Inspector({home,item,mutate,edit,remove,rotate}){
     {canPower&&<div className="powerrow"><span><CirclePower size={17}/> 电源</span><button className={'switch '+(item.state.power?'on':'')} role="switch" aria-label="设备电源" aria-checked={!!item.state.power} onClick={()=>command('power',!item.state.power)}><i/></button></div>}
     {t.capabilities.filter(c=>c.key!=='power'&&!c.readOnly).map(c=><Capability key={item.id+c.key} cap={c} item={item} command={command}/>)}
     {t.mobile&&<p>剩余电量 <b>{Math.round(item.state.battery)}%</b></p>}
-    {!isDevice&&<dl className="spec"><div><dt>占地尺寸</dt><dd>{t.width} × {t.depth} m</dd></div><div><dt>中心位置</dt><dd>{item.x}, {item.y} m</dd></div><div><dt>朝向</dt><dd>{item.rotation}°</dd></div></dl>}
+    {!isDevice&&<dl className="spec"><div><dt>占地尺寸</dt><dd>{t.width} × {t.depth} m</dd></div><div><dt>中心位置</dt><dd>{item.x.toFixed(2)}, {item.y.toFixed(2)} m</dd></div><div><dt>朝向</dt><dd>{Number(item.rotation.toFixed(2))}°</dd></div></dl>}
     {last&&<p className="receipt">{word(last.status)} · {last.message}</p>}
     {isDevice&&<History id={item.id} updated={item.updatedAt}/>}
     <div className="toolrow"><button disabled={!!t.model?.mount} title={t.model?.mount?'门窗随墙段确定朝向':undefined} onClick={()=>rotate(item)}><RotateCw size={15}/> 旋转</button><button className="bare danger" onClick={()=>remove(item)}><Trash2 size={15}/> 移除</button></div>

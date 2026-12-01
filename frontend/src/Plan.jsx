@@ -33,9 +33,11 @@ export default function Plan({home,selected,anchor,tool,onPick,onPoint,onMove,on
       <line {...{x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2}} stroke="#486158" strokeWidth=".075" strokeLinecap="round"/></g>)}
     {[...home.items].sort((a,b)=>Number(home.types.find(t=>t.id===b.typeId)?.model?.layer==='floor')-Number(home.types.find(t=>t.id===a.typeId)?.model?.layer==='floor')).map(item=>{const t=home.types.find(t=>t.id===item.typeId),isDevice=!!t.capabilities.length;
       return <g data-item={item.id} key={item.id} transform={'translate('+(ghost?.id===item.id?ghost.x:item.x)+' '+(ghost?.id===item.id?ghost.y:item.y)+')'}
-        role={readOnly?undefined:'button'} tabIndex={readOnly?-1:0} aria-label={item.name} onKeyDown={e=>{if(!readOnly&&e.key==='Enter')onPick(item.id);}}>
+        role={readOnly?undefined:'button'} tabIndex={readOnly?-1:0} aria-label={item.name} onKeyDown={e=>{if(!readOnly&&(e.key==='Enter'||e.key===' ')){e.preventDefault();onPick(item.id);}}}>
         <title>{item.name} · {deviceState(item,t)}</title><g transform={'rotate('+item.rotation+')'}><rect x={-t.width/2} y={-t.depth/2} width={t.width} height={t.depth} rx=".07"
-          fill={t.color} fillOpacity={t.model?.layer==='floor'?.25:1} stroke={selected===item.id?'#006b52':'#83968b'} strokeWidth={selected===item.id?.075:.027}/></g>
+          fill={t.model?.mount?'#f4f5ea':t.color} fillOpacity={t.model?.layer==='floor'?.25:1} stroke={selected===item.id?'#006b52':'#83968b'} strokeWidth={selected===item.id?.075:.027}/>
+          {t.model?.mount==='window'&&<path d={`M${-t.width/2} -.035h${t.width} M${-t.width/2} .035h${t.width} M0 -.085v.17`} stroke="#41665e" strokeWidth=".022" fill="none"/>}
+          {t.model?.mount==='door'&&<path d={`M${-t.width/2} -.10v.20 M${t.width/2} -.10v.20`} stroke="#745f42" strokeWidth=".065"/>}</g>
         {isDevice&&<circle r=".10" fill={item.connection!=='online'?'#b95e49':item.state.power===false?'#62786f':'#148b6b'}/>}</g>;
     })}
     {route?.route&&<polyline points={route.route.map(p=>p.join(',')).join(' ')} fill="none" stroke="#dc9547" strokeWidth=".04" strokeDasharray=".09 .09" pointerEvents="none"/>}

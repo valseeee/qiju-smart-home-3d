@@ -22,11 +22,10 @@ function bounds(type, rotation) {
   return {width: SCALE*(type.width*c + type.depth*s), height: SCALE*(type.width*s + type.depth*c)};
 }
 function level(type) {
-  if (['ac','curtain','socket'].includes(type.model?.device)) return 'mounted';
   return type.model?.layer || 'ground';
 }
 
-export function place(home, type, x, y, rotation=0, id=null) {
+export function place(home, type, x, y, rotation=0, id=null, fixedCentre=false) {
   const shape = {type: 'furniture', ...bounds(type, rotation)};
   const types = new Map(home.types.map(t => [t.id,t]));
   if(type.model?.mount){
@@ -46,7 +45,8 @@ export function place(home, type, x, y, rotation=0, id=null) {
   const peers = home.items.filter(i => i.id !== id && level(types.get(i.typeId)) === levelId)
     .map(i => ({id:i.id, type:'furniture', x:i.x*SCALE, y:i.y*SCALE, ...bounds(types.get(i.typeId),i.rotation)}));
   const edges = walls(home);
-  const proposed = resolveConstraints(x*SCALE, y*SCALE, {objects:[...edges,...peers], excludeId:id});
+  const proposed = fixedCentre?{x:x*SCALE,y:y*SCALE}:
+    resolveConstraints(x*SCALE, y*SCALE, {objects:[...edges,...peers], excludeId:id});
   const obstacles = [...peers];
   if (levelId === 'ground') {
     // Split diagonal segments before Home3D's axis-aligned collision query.
@@ -59,17 +59,19 @@ export function place(home, type, x, y, rotation=0, id=null) {
   }
   let px=proposed.x, py=proposed.y;
   for(let n=0;n<5;n++){
+    if(fixedCentre&&(px<shape.width/2||px>1200-shape.width/2||py<shape.height/2||py>800-shape.height/2))break;
     px=Math.max(shape.width/2,Math.min(1200-shape.width/2,px));
     py=Math.max(shape.height/2,Math.min(800-shape.height/2,py));
     const hit=checkCollision(px,py,shape,obstacles,id);
     if(!hit.collides){
-      const mx=Math.round(px)/SCALE, my=Math.round(py)/SCALE, room=roomAt(home,mx,my);
-      if(room) return {x:mx,y:my,roomId:room.id,rotation:turn(rotation)};
+      const mx=fixedCentre?x:Math.round(px)/SCALE, my=fixedCentre?y:Math.round(py)/SCALE, room=roomAt(home,mx,my);
+      if(room) return {x:mx,y:my,roomId:room.id,rotation};
       break;
     }
+    if(fixedCentre)break;
     px=hit.x;py=hit.y;
   }
-  throw Error('这里没有足够的房间空间，请换一处布放。');
+  throw Error(fixedCentre?'原位转动空间不足，请先移动物品。':'这里没有足够的房间空间，请换一处布放。');
 }
 
 export function elevation(item, type, home) {
