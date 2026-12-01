@@ -1,6 +1,6 @@
 import React,{lazy,Suspense,useEffect,useState} from 'react';
-import {Armchair,ArrowLeft,Box,Compass,Expand,GalleryHorizontalEnd,Grid2X2,Layers3,MoonStar,Move,Plus,Radio,ScanLine,Search,SquareDashed,Sun,Undo2,X} from 'lucide-react';
-import {ModelArt,Inspector,Modal} from './Common.jsx';
+import {Armchair,ArrowLeft,ArrowUpRight,Box,Compass,Expand,GalleryHorizontalEnd,Grid2X2,House,Layers3,MoonStar,Move,Plus,Radio,ScanLine,Search,SquareDashed,Sun,Undo2,X} from 'lucide-react';
+import {ModelArt,Inspector,Modal,SceneSymbol} from './Common.jsx';
 import {place,wallPoint} from './layout.js';
 import Plan from './Plan.jsx';
 import {api} from './api.js';
@@ -18,7 +18,13 @@ function Library({types,choose,close,dragging,setDragging}){
     <div className="model-options">{matches.map(t=><button key={t.id} draggable onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/qiju-type',t.id);setDragging(true);}} onDragEnd={()=>setDragging(false)} onClick={()=>choose(t)}><span><ModelArt type={t}/></span><b>{t.name}</b><small>{t.width} × {t.depth} m</small></button>)}
     {!matches.length&&<p className="muted">没有匹配的模型。</p>}</div></aside>;
 }
-function SampleInspector({item,home}){
+function SampleInspector({item,home,room}){
+  if(!item&&room){
+    const finish=roomFinish(room,home.finishes);
+    return <section className="panel side room-material"><h2>{room.name}材质</h2>
+      <img src={'/materials/'+finish.id+'.webp'} alt=""/><div className="spread"><strong>{finish.name}</strong><small>{home.items.filter(i=>i.roomId===room.id).length} 件物品</small></div>
+      <p className="muted">点选家具可以查看尺寸与设备能力。</p></section>;
+  }
   const t=home.types.find(t=>t.id===item?.typeId);
   if(!t)return <section className="panel side"><h2>样板地材</h2><ul className="sample-finishes">{home.finishes.filter(f=>home.rooms.some(r=>roomFinish(r,home.finishes).id===f.id)).map(f=><li key={f.id}><img src={'/materials/'+f.id+'.webp'} alt=""/>{f.name}</li>)}</ul></section>;
   return <section className="panel side"><h2>样板物品</h2><div className="selected-model"><span className="art"><ModelArt type={t}/></span>
@@ -97,16 +103,25 @@ export default function Studio({home:liveHome,selected:liveSelected,select:selec
   const onFlat=()=>setMode('2d');
   const activeModel=tool==='place'?type?.model:tool==='move'?home.types.find(t=>t.id===item?.typeId)?.model:null;
   const inspector={home,item,mutate,edit:editItem,remove:removeItem,rotate};
+  function focusRoom(id){
+    setFocus(id);setView({name:'iso'});
+    if(sample){pickSample('');return;}
+    if(id&&item?.roomId!==id)select(home.items.find(v=>v.roomId===id)?.id||'');
+  }
+  const area=Number(home.rooms.reduce((sum,r)=>sum+r.width*r.depth,0).toFixed(1));
   return <>
-    <div className={'studio-summary'+(sample?' touring':'')}>{sample&&<strong>{sample.name} · 样板预览</strong>}<span><i/> {home.rooms.length} 个空间</span><span>{home.items.length} 件物品</span>
-      <span>{sample?devices.length+' 台样板设备':devices.filter(i=>i.connection==='online').length+' 台设备在线'}</span><span className="measure">12.0 × 8.0 m</span>
-      <div className="sample-actions">{sample?<><button onClick={()=>switchHome(null)}><ArrowLeft size={15}/>返回我的住宅</button><button className="primary" onClick={prepare} disabled={loading}>套用样板间</button></>:
-        <button onClick={visit} disabled={loading}><GalleryHorizontalEnd size={16}/>{loading?'正在载入…':'参观样板间'}</button>}</div>
-    </div>
+    <header className="section-heading studio-intro"><div><h1>{sample?sample.name:'空间工作台'}</h1>
+      <p className="home-facts"><span>{sample?'样板间':'我的住宅'}</span><span>{area} m²</span><span>{home.rooms.length} 个空间</span><span>{home.items.length} 件物品</span><span>{sample?devices.length+' 台样板设备':devices.filter(i=>i.connection==='online').length+' 台设备在线'}</span></p></div>
+      <div className="heading-actions">{sample?<><button onClick={()=>switchHome(null)}><ArrowLeft size={16}/>返回我的住宅</button><button className="primary" onClick={prepare} disabled={loading}>套用样板间</button></>:
+        <button className="primary" onClick={visit} disabled={loading}><GalleryHorizontalEnd size={17}/>{loading?'正在载入…':'参观样板间'}<ArrowUpRight size={15}/></button>}</div>
+    </header>
     <div className="studio-grid">
       <section className={'panel studio '+(full?'expanded':'')} aria-label="Home3D 建模工作区"><div className="studio-head"><div className="mode-tabs" aria-label="视图">
         <button className={mode==='3d'?'active':''} aria-pressed={mode==='3d'} onClick={()=>setMode('3d')}><Box size={16}/>三维空间</button><button className={mode==='2d'?'active':''} aria-pressed={mode==='2d'} onClick={onFlat}><Grid2X2 size={16}/>平面图</button></div>
-        <div className="toolrow">{!sample&&<button className="bare" title="添加房间" aria-label="添加房间" onClick={()=>editRoom(null)}><Plus size={16}/>房间</button>}<button className="bare" aria-label={full?'退出宽屏':'宽屏视图'} onClick={()=>setFull(!full)}>{full?<X size={17}/>:<Expand size={17}/>}</button></div></div>
+        <div className="stage-actions">{mode==='3d'&&<div className="light-tabs" role="group" aria-label="光照预览"><button aria-pressed={!dusk} onClick={()=>setDusk(false)}><Sun size={15}/>日光</button>
+          <button aria-pressed={dusk} onClick={()=>setDusk(true)}><MoonStar size={15}/>暮色</button></div>}
+          {!sample&&<button className="icon-action" title="添加房间" aria-label="添加房间" onClick={()=>editRoom(null)}><Plus size={17}/></button>}
+          <button className="icon-action" title={full?'退出宽屏':'宽屏视图'} aria-label={full?'退出宽屏':'宽屏视图'} onClick={()=>setFull(!full)}>{full?<X size={17}/>:<Expand size={17}/>}</button></div></div>
         <div className={'stage '+(tool!=='select'?'editing ':'')+(dusk&&mode==='3d'?'dusk':'')} onDragOver={e=>{if(!sample&&e.target.closest('canvas,svg.plan-view')&&e.dataTransfer.types.includes('text/qiju-type')){e.preventDefault();e.dataTransfer.dropEffect='copy';}}}
           onDrop={e=>{const svg=e.target.closest('svg.plan-view'),typeId=e.dataTransfer.getData('text/qiju-type');
             if(!svg||!typeId)return;e.preventDefault();
@@ -114,15 +129,13 @@ export default function Studio({home:liveHome,selected:liveSelected,select:selec
             onDropModel(typeId,at.x,at.y);}}>
           {mode==='3d'?<Suspense fallback={<div className="view-error">正在载入三维工作台…</div>}><House3D {...{home,selected,focus:shownFocus,view,low,tool,onPick:select,onPoint,onMove,onFlat,onDropModel,anchor,labels,dusk}} mounting={activeModel?.mount||activeModel?.wallMounted}/></Suspense>:
           <Plan {...{home,selected,focus:shownFocus,anchor,tool,onPick:select,onPoint,onMove,onWall:editWall,route:home.cleaning}} readOnly={!!sample}/>}
-          {mode==='3d'&&!lib&&<div className="light-tabs" role="group" aria-label="光照预览"><button aria-pressed={!dusk} onClick={()=>setDusk(false)}><Sun size={14}/>日光</button>
-            <button aria-pressed={dusk} onClick={()=>setDusk(true)}><MoonStar size={14}/>暮色</button></div>}
           {mode==='3d'&&<div className="view-tools"><button title="还原轴测视角" aria-label="还原轴测视角" onClick={()=>setView({name:'iso'})}><Compass size={17}/></button>
             <button title="设备状态图层" aria-label="设备状态图层" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Radio size={17}/></button><button title="俯视" aria-label="俯视" onClick={()=>setView({name:'top'})}><ScanLine size={17}/></button><button aria-label="切换墙高" title={low?'显示完整墙高和高位模型':'剖切墙体，隐藏遮挡视线的高位模型'} aria-pressed={!low} onClick={()=>setLow(!low)}><Layers3 size={17}/></button></div>}
           {!home.rooms.length&&<div className="empty-stage"><h3>从第一个房间开始</h3><button onClick={()=>editRoom(null)}>添加房间</button></div>}
-          <div className="stage-key"><i/> {mode==='3d'?'Home3D · 三维模型':'Home3D · 米制平面图'}</div>
+          <div className="stage-key"><span>{mode==='3d'?'Home3D':'平面图'}</span>{room?room.name:'全屋'} · {room?Number((room.width*room.depth).toFixed(1)):'12 × 8'} {room?'m²':'m'}</div>
           {lib&&<Library types={home.types} choose={choose} close={()=>setLib(false)} {...{dragging,setDragging}}/>}
         </div>
-        {sample?<div className="editor-tools sample-tools"><GalleryHorizontalEnd size={16}/><strong>{room?room.name+' · '+Number((room.width*room.depth).toFixed(1))+' m²':'全屋 · 96 m²'}</strong><span className="tool-hint">点选物品查看尺寸，切换房间浏览细节</span></div>:
+        {sample?<div className="editor-tools sample-tools"><GalleryHorizontalEnd size={16}/><strong>{room?room.name:sample.name}</strong><span className="tool-hint">点选物品查看尺寸，切换房间浏览细节</span></div>:
         <div className="editor-tools"><button className={'primary '+(lib?'held':'')} onClick={()=>{setLib(!lib);setTool('select');setAnchor(null);}}><Armchair size={16}/>模型库</button>
           <button className={tool==='move'?'held':''} disabled={!item} onClick={()=>switchTool(tool==='move'?'select':'move')}><Move size={16}/>移动</button>
           <button className={tool==='wall'?'held':''} onClick={()=>switchTool(tool==='wall'?'select':'wall')}><SquareDashed size={16}/>绘墙</button>
@@ -130,14 +143,19 @@ export default function Studio({home:liveHome,selected:liveSelected,select:selec
           <span className="tool-hint">{type?type.name+' · ':''}{dragging?'在目标位置松开放置模型':anchor?'点击终点完成墙段':activeModel?.wallMounted||activeModel?.mount?'点击目标墙面布放':tool==='select'&&mode==='2d'?'点选物品 · 拖动移位 · 点墙编辑':hints[tool]}</span>
         </div>}
       </section>
-      <aside className="rail"><section className="panel side rooms"><div className="spread"><h2>空间导航</h2>{room&&!sample&&<button className="text" onClick={()=>editRoom(room)}>编辑房间</button>}</div>
-        <div className="room-list">{[{id:'',name:'全屋'},...home.rooms].map(r=><button key={r.id} aria-label={r.name} aria-pressed={shownFocus===r.id} className={shownFocus===r.id?'active':''} onClick={()=>{setFocus(r.id);setView({name:'iso'});if(r.id&&item?.roomId!==r.id)select(home.items.find(v=>v.roomId===r.id)?.id||'');}}>
-          {r.id?<span className="room-swatch" style={{backgroundImage:'url(/materials/'+roomFinish(r,home.finishes).id+'.webp)'}}/>:<Grid2X2 size={13}/>}
-          <span>{r.name}</span>{r.id&&<small>{Number((r.width*r.depth).toFixed(1))} m²</small>}</button>)}</div>
+      <aside className="rail"><section className="panel side rooms"><div className="spread"><h2>空间导航</h2><button className="text all-rooms" aria-pressed={!shownFocus} onClick={()=>focusRoom('')}><House size={14}/>全屋</button></div>
+        <div className="room-map" role="group" aria-label="按实际户型选择房间">{home.rooms.map(r=>{
+          const f=roomFinish(r,home.finishes),area=Number((r.width*r.depth).toFixed(1));
+          return <button key={r.id} aria-label={r.name} aria-pressed={shownFocus===r.id} title={r.name+' · '+area+' m² · '+f.name}
+            onClick={()=>focusRoom(r.id)} style={{left:(r.x/12*100)+'%',top:(r.y/8*100)+'%',width:(r.width/12*100)+'%',height:(r.depth/8*100)+'%','--surface':f.plan,'--grain':f.grain}}>
+            <span>{r.name}</span>{r.width>=2.5&&r.depth>=1.8&&<small>{area} m²</small>}
+          </button>;})}</div>
+        <div className="room-choice"><label>定位房间<select aria-label="定位房间" value={shownFocus} onChange={e=>focusRoom(e.target.value)}><option value="">全屋</option>{home.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          {room&&!sample&&<button className="text" onClick={()=>editRoom(room)}>编辑房间</button>}</div>
         <label className="field compact"><span>选中物品</span><select aria-label="选择空间物品" value={item?.id||''} onChange={e=>select(e.target.value)}><option value="">选择…</option>{home.items.filter(i=>!shownFocus||i.roomId===shownFocus||i.id===selected).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
-      </section>{sample?<SampleInspector {...{item,home}}/>:<Inspector {...inspector}/>}</aside>
+      </section>{sample?<SampleInspector {...{item,home,room}}/>:<Inspector {...inspector}/>}</aside>
     </div>
-    {!sample&&<section className="panel scene-strip"><div><h2>一键场景</h2><p className="muted">查看设备变化后执行</p></div>{home.scenes.slice(0,3).map(s=><button key={s.id} onClick={()=>showScene(s)}><span>{s.icon}</span>{s.name}<span>↗</span></button>)}</section>}
+    {!sample&&<section className="panel scene-strip"><div><h2>一键场景</h2><p className="muted">查看设备变化后执行</p></div>{home.scenes.slice(0,3).map(s=><button key={s.id} onClick={()=>showScene(s)}><SceneSymbol scene={s}/><span>{s.name}</span><ArrowUpRight size={15}/></button>)}</section>}
     {pending&&<Modal title={'套用「'+sample.name+'」'} close={()=>setPending(null)}>
       <p>将替换当前的房间、墙体与物品。原户型可在“备份与恢复”中找回。</p>
       <table><thead><tr><th>布局</th><th>我的住宅</th><th>套用后</th></tr></thead><tbody>{Object.entries({rooms:'房间',walls:'墙段',items:'物品'}).map(([k,n])=><tr key={k}><td>{n}</td><td>{pending.current[k]}</td><td>{pending.incoming[k]}</td></tr>)}</tbody></table>

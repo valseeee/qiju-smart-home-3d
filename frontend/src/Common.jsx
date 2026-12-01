@@ -1,5 +1,5 @@
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
-import {AirVent,Blinds,Box,CirclePower,Droplets,LampFloor,Plug,RotateCw,Trash2,SquarePen,Disc3,PanelsTopLeft,DoorOpen,X} from 'lucide-react';
+import {AirVent,Blinds,Box,CirclePower,Droplets,LampFloor,Plug,RotateCw,Trash2,SquarePen,Disc3,PanelsTopLeft,DoorOpen,House,MoonStar,Workflow,X} from 'lucide-react';
 import {api,formatTime,word} from './api.js';
 
 export function ModelArt({type}) {
@@ -7,6 +7,10 @@ export function ModelArt({type}) {
   if(type.model?.preview)return <img src={'/previews/'+type.model.preview+'.webp'} alt="" loading="lazy" draggable="false"/>;
   const Icon=({ac:AirVent,curtain:Blinds,dehumidifier:Droplets,socket:Plug,robot:Disc3,lamp:LampFloor,casement:PanelsTopLeft,transom:PanelsTopLeft,doorframe:DoorOpen})[type.id]||Box;
   return <Icon size={28} strokeWidth={1.35}/>;
+}
+export function SceneSymbol({scene}){
+  const Icon=({home:House,away:DoorOpen,sleep:MoonStar})[scene.id]||Workflow;
+  return <Icon className="scene-symbol" size={19} strokeWidth={1.6} aria-hidden="true"/>;
 }
 export const FeedbackContext=createContext(null);
 export function Modal({title,close,children,wide=false}){
