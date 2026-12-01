@@ -164,6 +164,14 @@ async def logout(request: Request, response: Response):
 def snapshot(h: House):
     return h.snapshot()
 
+@api.get('/showcase')
+def showcase(h: House):
+    return h.backup.showcase()
+
+@api.post('/showcase/preview')
+def preview_showcase(h: House):
+    return h.backup.showcase(prepare=True)
+
 
 @api.post('/rooms')
 def new_room(h: House, p: Data):

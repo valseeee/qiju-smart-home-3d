@@ -2,14 +2,20 @@ import React,{useState} from 'react';
 import {Plus,X} from 'lucide-react';
 import {Modal,Field,dataOf} from './Common.jsx';
 import {word} from './api.js';
+import {roomFinish} from './finishes.js';
 
-export function RoomEditor({room,mutate,close,remove}) {
+export function RoomEditor({room,finishes,mutate,close,remove}) {
+  const current=roomFinish(room||{id:'',name:''},finishes);
   return <Modal title={room?'编辑房间':'添加房间'} close={close}><form onSubmit={async e=>{
     const p=dataOf(e);for(const k of ['x','y','width','depth'])p[k]=Number(p[k]);
     if(await mutate('/rooms'+(room?'/'+room.id:''),room?'PATCH':'POST',p,'房间已保存'))close();}}>
     <Field label="名称" name="name" defaultValue={room?.name} maxLength={48} required/>
     <div className="fields">{[['x','左边界 m',0,12],['y','上边界 m',0,8],['width','宽度 m',4,12],['depth','深度 m',3,8]].map(([k,n,v,max])=>
       <Field key={k} label={n} type="number" name={k} step=".01" min={['width','depth'].includes(k)?.5:0} max={max} defaultValue={room?.[k]??v} required/>)}</div>
+    <fieldset className="finish-palette"><legend>地面材质</legend><div>{finishes.map(f=><label key={f.id}>
+      <input type="radio" name="floorFinish" value={f.id} defaultChecked={f.id===current.id}/>
+      <img src={'/materials/'+f.id+'.webp'} alt=""/><span>{f.name}</span>
+    </label>)}</div></fieldset>
     <footer>{room&&<button type="button" className="bare danger" onClick={()=>remove(room)}>删除空房间</button>}<button className="primary">保存房间</button></footer></form></Modal>;
 }
 export function ItemEditor({item,home,mutate,close,onSelect}) {
@@ -24,7 +30,7 @@ export function ItemEditor({item,home,mutate,close,onSelect}) {
     <div className="fields"><Field label="模型类型"><select value={tid} disabled={!!item} onChange={e=>typeId(e.target.value)}>{home.types.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
     <Field label="所属房间"><select name="roomId" value={rid} onChange={e=>roomId(e.target.value)}>{home.rooms.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
     {[['x','横坐标 m',room.x+room.width/2,12],['y','纵坐标 m',room.y+room.depth/2,8],['rotation','朝向 °',item?.rotation??0,360]].map(([k,n,v,max])=>
-      <Field key={k==='rotation'?k:k+rid} label={n} name={k} type="number" min="0" max={max} step="any" defaultValue={item?.roomId===rid?item[k]:v} required/>)}
+      <Field key={k==='rotation'?k:k+rid} label={n} name={k} type="number" min="0" max={max} step="any" readOnly={k==='rotation'&&!!(t.model?.mount||t.model?.wallMounted)} defaultValue={item?.roomId===rid?item[k]:v} required/>)}
     <Field label="模拟连接"><select name="connection" defaultValue={item?.connection||'online'}><option value="online">在线</option><option value="offline">离线</option><option value="timeout">超时</option></select></Field></div><footer><button className="primary">保存物品</button></footer></form></Modal>;
 }
 export function WallEditor({wall,mutate,close,remove}){

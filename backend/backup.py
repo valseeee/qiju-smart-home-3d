@@ -5,13 +5,14 @@ import time
 
 from .control import Problem, number, text
 from .route import fingerprint
+from .storage import read_config
 
 FORMAT='qiju-home-v1'
 LIMIT=1024*1024
 LIMITS={'rooms':100,'walls':1800,'items':2000,'scenes':100}
 ID_PATTERN=re.compile(r'[A-Za-z0-9_-]{1,56}')
 COLOR_PATTERN=re.compile(r'#[A-Fa-f0-9]{6}')
-ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT')
+ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT','wallSide')
 
 def validate_dock(dock,template):
     if not template.get('mobile') or not isinstance(dock,list) or len(dock)!=2:
@@ -93,11 +94,35 @@ class Backup:
         preferences=h.assistant.normalize_profile(payload.get('preferences',{}),by_room.keys())
         return {'rooms':rooms,'walls':walls,'items':items,'scenes':scenes,'env':env,'preferences':preferences}
 
-    def staged(self,db,payload):
+    def staged(self,db,payload,current=None):
         normalized=self.normalize(db,payload)
-        current=self.model(db)
+        if current is None:
+            current=self.model(db)
         token=fingerprint([current,normalized,self.status(db)])
         return normalized,current,token
+
+    def showcase(self,prepare=False):
+        design=read_config('showcase')
+        now=time.time()
+        with self.store.transaction() as db:
+            current=self.model(db)
+            items=[{**i,'state':i.get('state',{}),'updatedAt':now} for i in design['items']]
+            rooms=design['rooms']
+            preferences=current['preferences'].copy()
+            previous_room=preferences.get('roomId')
+            if previous_room and not any(r['id']==previous_room for r in rooms):
+                name=next((r['name'] for r in current['rooms'] if r['id']==previous_room),None)
+                preferences['roomId']=next((r['id'] for r in rooms if r['name']==name),None)
+            candidate={**current,'rooms':rooms,'walls':design['walls'],'items':items,'preferences':preferences}
+            if prepare:
+                normalized,_,token=self.staged(db,candidate,current)
+                names={r['name'] for r in rooms}
+                missing={s['room'] for scene in current['scenes'] for s in scene['steps'] if s['room'] and s['room'] not in names}
+                return {'backup':candidate,'previewToken':token,'current':{k:len(current[k]) for k in LIMITS},
+                        'incoming':{k:len(normalized[k]) for k in LIMITS},'missingSceneRooms':sorted(missing),
+                        'preferredRoomCleared':bool(previous_room and not preferences.get('roomId'))}
+            normalized=self.normalize(db,candidate)
+        return {'name':design['name'],**{k:normalized[k] for k in ('rooms','walls','items')}}
 
     def checkpoint(self,db):
         checkpoint=self.store.get(db,'backup','undo')
@@ -133,13 +158,16 @@ class Backup:
                 for row in new[key]:
                     s.put(db,table,row)
             s.clear(db,'cleaning')
-            for entry in s.all(db,'setting'):
-                if entry['id'].startswith('scene:'):
-                    s.remove(db,'setting',entry['id'])
-            for scene in new['scenes']:
-                s.put(db,'setting',{'id':'scene:'+scene['id'],'scene':scene})
-            s.put(db,'setting',new['env'])
-            s.put(db,'setting',new['preferences'])
+            if candidate['scenes']!=current['scenes']:
+                for entry in s.all(db,'setting'):
+                    if entry['id'].startswith('scene:'):
+                        s.remove(db,'setting',entry['id'])
+                for scene in new['scenes']:
+                    s.put(db,'setting',{'id':'scene:'+scene['id'],'scene':scene})
+            if candidate['env']!=current['env']:
+                s.put(db,'setting',new['env'])
+            if new['preferences']!=current['preferences']:
+                s.put(db,'setting',new['preferences'])
             now=time.time()
             for item in new['items']:
                 if item['state']:

@@ -25,21 +25,53 @@ function level(type) {
   return type.model?.layer || 'ground';
 }
 
+export function clipWall(wall,room) {
+  if(!room)return {...wall,from:0,to:1};
+  const dx=wall.x2-wall.x1,dy=wall.y2-wall.y1;
+  let from=0,to=1;
+  for(const [start,delta,min,max] of [[wall.x1,dx,room.x,room.x+room.width],[wall.y1,dy,room.y,room.y+room.depth]]){
+    if(Math.abs(delta)<1e-9){
+      if(start<min-1e-8||start>max+1e-8)return null;
+    }else{
+      const a=(min-start)/delta,b=(max-start)/delta;
+      from=Math.max(from,Math.min(a,b));to=Math.min(to,Math.max(a,b));
+    }
+  }
+  if(to-from<1e-8)return null;
+  return {...wall,from,to,x1:wall.x1+dx*from,y1:wall.y1+dy*from,x2:wall.x1+dx*to,y2:wall.y1+dy*to};
+}
+
+export function wallHeight(wall,low,room){
+  if(!low)return 2.48;
+  const back=Math.max(wall.y1,wall.y2)<(room?.y||0)+.025||Math.max(wall.x1,wall.x2)<(room?.x||0)+.025;
+  return back?2.25:.24;
+}
+
 export function place(home, type, x, y, rotation=0, id=null, fixedCentre=false) {
   const shape = {type: 'furniture', ...bounds(type, rotation)};
   const types = new Map(home.types.map(t => [t.id,t]));
-  if(type.model?.mount){
+  if(type.model?.mount||type.model?.wallMounted){
+    const surface=type.model.wallMounted;
     const edges=walls(home);
-    const match=resolveConstraints(x*SCALE,y*SCALE,{objectType:type.model.mount,objects:edges,excludeId:id});
-    if(!match.attachment)throw Error('门窗需要贴墙布放，请点击墙段附近。');
+    const match=resolveConstraints(x*SCALE,y*SCALE,{objectType:surface?'window':type.model.mount,objects:edges,excludeId:id});
+    if(!match.attachment)throw Error('此模型需要贴墙布放，请点击墙段附近。');
     const wall=home.walls.find(w=>w.id===match.attachment.wallId);
     const dx=wall.x2-wall.x1,dy=wall.y2-wall.y1,length=Math.hypot(dx,dy);
     const margin=(type.width/2+.035)/length;
-    if(margin>.5)throw Error('墙段短于门窗宽度，请换一段墙。');
+    if(margin>.5)throw Error('墙段短于模型宽度，请换一段墙。');
     const t=Math.max(margin,Math.min(1-margin,match.attachment.t));
-    const mx=wall.x1+t*dx,my=wall.y1+t*dy,room=roomAt(home,mx,my);
+    const mx=wall.x1+t*dx,my=wall.y1+t*dy,angle=Math.atan2(dy,dx)*180/Math.PI;
+    if(surface){
+      const nx=-dy/length,ny=dx/length,offset=.06+type.depth/2;
+      let side=(x-mx)*nx+(y-my)*ny>=0?1:-1;
+      if(!roomAt(home,mx+nx*side*offset,my+ny*side*offset))side=-side;
+      const px=mx+nx*side*offset,py=my+ny*side*offset,room=roomAt(home,px,py);
+      if(!room)throw Error('请选择房间内侧的墙面。');
+      return {x:px,y:py,wallId:wall.id,wallSide:side,roomId:room.id,rotation:(angle+(side<0?180:0)+360)%360};
+    }
+    const room=roomAt(home,mx,my);
     if(!room)throw Error('请选择房间边界上的墙段。');
-    return {x:mx,y:my,wallId:wall.id,roomId:room.id,rotation:(Math.atan2(dy,dx)*180/Math.PI+360)%360};
+    return {x:mx,y:my,wallId:wall.id,roomId:room.id,rotation:(angle+360)%360};
   }
   const levelId = level(type);
   const peers = home.items.filter(i => i.id !== id && level(types.get(i.typeId)) === levelId)
@@ -76,15 +108,17 @@ export function place(home, type, x, y, rotation=0, id=null, fixedCentre=false) 
 
 export function elevation(item, type, home) {
   if(type.model?.mount)return type.model.sill;
+  if(type.model?.elevation!=null)return type.model.elevation;
   if(type.model?.layer !== 'surface') return ({ac:1.55,socket:.27,curtain:.16})[type.model?.device] || 0;
   let top=0;
   for (const peer of home.items) {
     if(peer.id===item.id || peer.roomId!==item.roomId) continue;
     const t=home.types.find(t=>t.id===peer.typeId);
-    if(!t?.model?.support) continue;
+    const height=t?.model?.supportHeight??(t?.model?.support?t.model.height:0);
+    if(!height) continue;
     const a=-peer.rotation*Math.PI/180, dx=item.x-peer.x, dy=item.y-peer.y;
     if(Math.abs(dx*Math.cos(a)-dy*Math.sin(a))<=t.width/2 && Math.abs(dx*Math.sin(a)+dy*Math.cos(a))<=t.depth/2)
-      top=Math.max(top,t.model.height);
+      top=Math.max(top,height);
   }
   return top;
 }

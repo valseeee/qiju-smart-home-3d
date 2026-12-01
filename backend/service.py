@@ -22,6 +22,7 @@ class Home:
     def __init__(self,store,blank=False):
         self.store=store
         self.types={t['id']:t for t in read_config('types')}
+        self.finishes={f['id']:f for f in read_config('finishes')}
         self.control=Control(store,self.types)
         self.lock=threading.RLock()
         self.scene_events={}
@@ -63,7 +64,7 @@ class Home:
         s=self.store
         with s.transaction() as db:
             return dict(rooms=s.all(db,'room'),walls=s.all(db,'wall'),items=s.all(db,'item'),
-                        types=list(self.types.values()),env=s.get(db,'setting','env'),
+                        types=list(self.types.values()),finishes=list(self.finishes.values()),env=s.get(db,'setting','env'),
                         scenes=[r['scene'] for r in s.all(db,'setting') if r['id'].startswith('scene:')],
                         runs=s.recent(db,'scene_run',8),commands=s.recent(db,'command',30),
                         cleaning=self.cleaning.public(db),preferences=self.assistant.profile(db),
@@ -95,11 +96,14 @@ class Home:
             if 'dock' in previous and (item['x'],item['y'])==(previous['x'],previous['y']):
                 item['dock']=previous['dock']
         template=self.types[type_id]
-        if template.get('model',{}).get('mount'):
+        if template['model'].get('mount') or template['model'].get('wallMounted'):
             candidates=self.store.all(db,'wall') if walls is None else walls
             neighbors=self.store.all(db,'item') if peers is None else peers
             preferred=payload.get('wallId') or (previous.get('wallId') if 'x' not in payload and 'y' not in payload else None)
-            item=attach(item,template,candidates,neighbors,self.types,preferred)
+            side=payload.get('wallSide')
+            if side is None and 'x' not in payload and 'y' not in payload:
+                side=previous.get('wallSide')
+            item=attach(item,template,candidates,neighbors,self.types,preferred,side,room)
         if not contains(room,(item['x'],item['y'])):
             # Existing households may contain an old assignment. Metadata-only edits keep it intact.
             if previous and all(item[k]==previous[k] for k in ('x','y','roomId')):
@@ -180,8 +184,14 @@ class Home:
         depth=number(p.get('depth'),.5,8,'房间深度')
         if x+width>12+1e-9 or y+depth>8+1e-9:
             raise Problem('房间超出图纸边界，请调整起点或尺寸。')
-        return {'id':ident or uid(),'name':text(p.get('name'),'房间名称'),'x':x,'y':y,'width':width,
-                'depth':depth,'color':'#e3eee6'}
+        room={'id':ident or uid(),'name':text(p.get('name'),'房间名称'),'x':x,'y':y,'width':width,
+              'depth':depth,'color':'#e3eee6'}
+        finish=p.get('floorFinish')
+        if finish not in (None,''):
+            if not isinstance(finish,str) or finish not in self.finishes:
+                raise Problem('请选择模型库中的地面材质。')
+            room['floorFinish']=finish
+        return room
 
     def room(self,p,ident=None):
         s=self.store
@@ -230,10 +240,10 @@ class Home:
                 for child in (row for row in items if row.get('wallId')==ident):
                     t=child['wallT']
                     updated={**child,'x':wall['x1']+t*(wall['x2']-wall['x1']),'y':wall['y1']+t*(wall['y2']-wall['y1'])}
-                    updated=attach(updated,self.types[child['typeId']],[wall],adjusted,self.types,ident)
+                    updated=attach(updated,self.types[child['typeId']],[wall],adjusted,self.types,ident,child.get('wallSide'))
                     allowed=[r for r in rooms if contains(r,(updated['x'],updated['y']))]
                     if not allowed:
-                        raise Problem('移动后门窗位于房间之外，请调整墙端点。')
+                        raise Problem('移墙后有附着物位于房间之外，请调整墙端点。')
                     if child['roomId'] not in (r['id'] for r in allowed):
                         updated['roomId']=allowed[0]['id']
                     self.store.put(db,'item',updated)
@@ -248,7 +258,7 @@ class Home:
             if table=='item' and self.cleaning.is_reserved(db,ident):
                 raise Problem('请结束清扫任务后再移除机器人。',409)
             if table=='wall' and any(i.get('wallId')==ident for i in self.store.all(db,'item')):
-                raise Problem('请先移走或删除附着在墙上的门窗。',409)
+                raise Problem('请先移动或移除墙上的门窗和壁挂物。',409)
             if table=='room':
                 if any(item['roomId']==ident for item in self.store.all(db,'item')):
                     raise Problem('请先移动或移除房间内的物品，再移除此房间。',409)

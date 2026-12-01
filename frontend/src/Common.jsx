@@ -4,6 +4,7 @@ import {api,formatTime,word} from './api.js';
 
 export function ModelArt({type}) {
   if(type.model?.asset)return <img src={'/models/'+type.model.asset+'.webp'} alt="" loading="lazy" draggable="false"/>;
+  if(type.model?.preview)return <img src={'/previews/'+type.model.preview+'.webp'} alt="" loading="lazy" draggable="false"/>;
   const Icon=({ac:AirVent,curtain:Blinds,dehumidifier:Droplets,socket:Plug,robot:Disc3,lamp:LampFloor,casement:PanelsTopLeft,transom:PanelsTopLeft,doorframe:DoorOpen})[type.id]||Box;
   return <Icon size={28} strokeWidth={1.35}/>;
 }
@@ -76,6 +77,6 @@ export function Inspector({home,item,mutate,edit,remove,rotate}){
     {!isDevice&&<dl className="spec"><div><dt>占地尺寸</dt><dd>{t.width} × {t.depth} m</dd></div><div><dt>中心位置</dt><dd>{item.x.toFixed(2)}, {item.y.toFixed(2)} m</dd></div><div><dt>朝向</dt><dd>{Number(item.rotation.toFixed(2))}°</dd></div></dl>}
     {last&&<p className="receipt">{word(last.status)} · {last.message}</p>}
     {isDevice&&<History key={item.id} id={item.id} updated={item.updatedAt} restored={home.backupStatus?.savedAt} type={t}/>}
-    <div className="toolrow"><button disabled={!!t.model?.mount} title={t.model?.mount?'门窗随墙段确定朝向':undefined} onClick={()=>rotate(item)}><RotateCw size={15}/> 旋转</button><button className="bare danger" onClick={()=>remove(item)}><Trash2 size={15}/> 移除</button></div>
+    <div className="toolrow"><button disabled={!!(t.model?.mount||t.model?.wallMounted)} title={t.model?.mount||t.model?.wallMounted?'此模型的朝向随墙面确定':undefined} onClick={()=>rotate(item)}><RotateCw size={15}/> 旋转</button><button className="bare danger" onClick={()=>remove(item)}><Trash2 size={15}/> 移除</button></div>
   </section>;
 }

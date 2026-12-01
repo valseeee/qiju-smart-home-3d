@@ -9,6 +9,7 @@ import {ItemEditor,RoomEditor,SceneEditor,WallEditor,Steps} from './Editors.jsx'
 import {place,turn} from './layout.js';
 import {api,word} from './api.js';
 import './style.css';
+import './studio.css';
 
 const pages=[
   ['studio','空间工作台',Box,'住宅建模'],['items','物品与设备',Armchair,'物品管理'],['scenes','自动化场景',Workflow,'场景编排'],
@@ -71,13 +72,13 @@ function App(){
   const props={home,selected,select,mutate,notify,editItem,editRoom,editScene,rotate,showScene,run,
     removeItem:item=>remove('items',item.id,item.name),editWall:id=>setDialog({kind:'wall',wall:home.walls.find(w=>w.id===id)})};
   const Page={studio:Studio,items:Inventory,scenes:Scenes,environment:Environment,cleaning:Cleaning,assistant:Assistant,logs:Logs,backup:Backup}[tab]||Studio;
-  return <FeedbackContext.Provider value={message}><div className="shell"><aside className="sidebar"><Brand/><nav aria-label="家庭导航">{pages.map(([id,name,I])=><button key={id} onClick={()=>nav(id)} aria-label={name} aria-current={tab===id?'page':undefined}><I size={18}/><span>{name}</span></button>)}</nav>
-    <div className="sidebar-foot"><div><i/>家用设备模拟器</div><button onClick={()=>run(async()=>{await api('/logout','POST',{});signOut();})}><DoorOpen size={16}/>退出登录</button></div></aside>
+  return <FeedbackContext.Provider value={message}><div className="shell"><aside className="sidebar"><Brand/><nav aria-label="家庭导航">{pages.map(([id,name,I])=><button key={id} onClick={()=>nav(id)} aria-label={name} title={name} aria-current={tab===id?'page':undefined}><I size={18}/><span>{name}</span></button>)}</nav>
+    <div className="sidebar-foot"><div><i/>家用设备模拟器</div><button aria-label="退出登录" title="退出登录" onClick={()=>run(async()=>{await api('/logout','POST',{});signOut();})}><DoorOpen size={16}/>退出登录</button></div></aside>
     <main className="workspace"><div className="breadcrumb"><House size={14}/>我的住宅 <ChevronRight size={12}/>{info[3]}<span className={'live '+(link==='实时同步'?'ok':'')}><i/>{link}</span></div>
       <header className="pagehead"><div><h1>{info[1]}</h1>{tab==='studio'&&<p>查看户型，布置家具与设备。</p>}</div>{tab==='studio'&&<div className="weather"><CloudSun size={22}/><span>{word(home.env.season)} · 室内 <b>{home.env.indoor}°</b></span></div>}</header>
       <Page {...props} key={tab==='assistant'||tab==='environment'?tab+(home.backupStatus?.savedAt||''):tab}/>
     </main>
-    {dialog?.kind==='room'&&<RoomEditor {...dialog} {...{mutate,close}} remove={r=>remove('rooms',r.id,r.name)}/>}
+    {dialog?.kind==='room'&&<RoomEditor {...dialog} finishes={home.finishes} {...{mutate,close}} remove={r=>remove('rooms',r.id,r.name)}/>}
     {dialog?.kind==='wall'&&<WallEditor wall={dialog.wall} {...{mutate,close}} remove={()=>remove('walls',dialog.wall.id,'该墙段')}/>}
     {dialog?.kind==='item'&&<ItemEditor {...dialog} {...{home,mutate,close,onSelect:select}}/>}
     {dialog?.kind==='scene'&&<SceneEditor {...dialog} {...{home,mutate,close}}/>}

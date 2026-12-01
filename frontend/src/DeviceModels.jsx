@@ -1,5 +1,5 @@
 import React from 'react';
-import { Color } from 'three';
+import {CanvasTexture,Color} from 'three';
 
 function Block({at=[0,0,0],size,color,...props}) {
   return <mesh position={at} castShadow receiveShadow {...props}><boxGeometry args={size}/><meshStandardMaterial color={color} roughness={.72}/></mesh>;
@@ -10,20 +10,32 @@ function Disc({at,r,h,color}) {
 function Led({at,on,color='#a4ffd4',size=[.10,.027,.02]}) {
   return <mesh position={at}><boxGeometry args={size}/><meshStandardMaterial color={on?color:'#5f6865'} emissive={color} emissiveIntensity={on?1.8:0}/></mesh>;
 }
-export function LightEffect({item, height}) {
-  const power=item.connection==='online' && item.state.power;
-  const tint=new Color('#ffb751').lerp(new Color('#e8f4ff'),Math.max(0,Math.min(1,((item.state.color_temp||3500)-2200)/4300)));
-  return <group position={[0,height,0]}><mesh><sphereGeometry args={[.10,12,8]}/><meshStandardMaterial color={power?tint:'#c7c3ad'}
-    emissive={tint} emissiveIntensity={power?(item.state.brightness||50)/45:0}/></mesh>
-    {power&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,-height+.034,0]}><circleGeometry args={[.55,30]}/>
-    <meshBasicMaterial color={tint} transparent opacity={.08+.16*(item.state.brightness||0)/100} depthWrite={false}/></mesh>}</group>;
+let poolTexture;
+function lightPool(){
+  if(poolTexture)return poolTexture;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
+  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(48,48,0,48,48,48);
+  gradient.addColorStop(0,'rgba(255,255,255,.9)');gradient.addColorStop(.48,'rgba(255,255,255,.43)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,96,96);poolTexture=new CanvasTexture(canvas);
+  return poolTexture;
 }
-export default function DeviceModel({item,type}) {
+export function bulbTint(item){
+  return new Color('#ffac48').lerp(new Color('#ecf4ff'),Math.max(0,Math.min(1,((item.state.color_temp||3500)-2200)/4300)));
+}
+export function LightEffect({item,height,poolY=0,dusk}) {
+  const power=item.connection==='online' && item.state.power;
+  const tint=bulbTint(item),intensity=(item.state.brightness||0)/100;
+  return <group><mesh position={[0,height,0]}><sphereGeometry args={[.072,12,8]}/><meshStandardMaterial color={power?tint:'#c7c3ad'}
+    emissive={tint} emissiveIntensity={power?intensity*(dusk?2.4:1.35):0}/></mesh>
+    {power&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,poolY+.026,0]}><planeGeometry args={[dusk?2.25:1.3,dusk?2.25:1.3]}/>
+    <meshBasicMaterial color={tint} map={lightPool()} transparent opacity={intensity*(dusk?.62:.20)} depthWrite={false}/></mesh>}</group>;
+}
+export default function DeviceModel({item,type,clipHeight=Infinity}) {
   const kind=type.model?.device, on=item.connection==='online' && item.state.power;
   if(type.model?.mount){
-    const w=type.width,h=type.model.height,door=type.model.mount==='door',trim=door?'#937051':'#537772',edge=.055;
+    const w=type.width,h=Math.min(type.model.height,clipHeight),door=type.model.mount==='door',trim=door?'#937051':'#537772',edge=.055;
     return <group>{[-1,1].map(side=><Block key={side} at={[side*(w-edge)/2,h/2,0]} size={[edge,h,.155]} color={trim}/>)}
-      <Block at={[0,h-edge/2,0]} size={[w,edge,.16]} color={trim}/>
+      {h===type.model.height&&<Block at={[0,h-edge/2,0]} size={[w,edge,.16]} color={trim}/>}
       {!door&&<><Block at={[0,edge/2,0]} size={[w,edge,.18]} color={trim}/><Block at={[0,h/2,0]} size={[edge*.72,h,.12]} color={trim}/>
         <mesh position={[0,h/2,0]}><boxGeometry args={[w-edge*2,h-edge*2,.018]}/><meshStandardMaterial color="#a7d2cb" transparent opacity={.33} depthWrite={false} roughness={.20}/></mesh></>}</group>;
   }

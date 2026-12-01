@@ -1,11 +1,15 @@
-"""Relationships between metre-based wall segments and attached doors or windows."""
+"""Attachment geometry for structural openings and surface-mounted furnishings."""
 from math import atan2, degrees, hypot
 
 from .control import Problem
 
 
-def attach(item, template, walls, peers, types, preferred=None):
+def attach(item, template, walls, peers, types, preferred=None,side=None,room=None):
     half = template['width']/2
+    model=template['model']
+    surface=model.get('wallMounted',False)
+    if surface and side is not None and (type(side) not in (int,float) or side not in (-1,1)):
+        raise Problem('请选择有效的墙面朝向。')
     candidates = []
     for wall in walls:
         if preferred and wall['id'] != preferred:
@@ -21,14 +25,37 @@ def attach(item, template, walls, peers, types, preferred=None):
         if distance <= .26:
             candidates.append((distance,wall['id'],t,x,y,dx,dy,length))
     if not candidates:
-        raise Problem('请在长度足够的墙段上放置门窗，避开墙体端点。')
+        raise Problem('请靠近长度足够的墙面布放，避开墙体端点。')
     _, wall_id,t,x,y,dx,dy,length = min(candidates)
+    angle=degrees(atan2(dy,dx))
+    if surface:
+        nx,ny=-dy/length,dx/length
+        if side is None:
+            offset=(item['x']-x)*nx+(item['y']-y)*ny
+            if abs(offset)<1e-6 and room:
+                offset=(room['x']+room['width']/2-x)*nx+(room['y']+room['depth']/2-y)*ny
+            side=1 if offset>=0 else -1
+        distance=.06+template['depth']/2
+        x+=nx*side*distance
+        y+=ny*side*distance
+        angle+=180 if side==-1 else 0
     for peer in peers:
         if peer['id'] != item['id'] and peer.get('wallId') == wall_id:
-            other_half = types[peer['typeId']]['width']/2
+            other=types[peer['typeId']]
+            neighbor=other['model']
+            if surface or neighbor.get('wallMounted'):
+                if surface and neighbor.get('wallMounted') and peer.get('wallSide')!=side:
+                    continue
+                bottom=model.get('sill',model.get('elevation',0))
+                other_bottom=neighbor.get('sill',neighbor.get('elevation',0))
+                if bottom>=other_bottom+neighbor['height']+.015 or other_bottom>=bottom+model['height']+.015:
+                    continue
+            other_half = other['width']/2
             if abs(t-peer['wallT'])*length < half+other_half+.035:
-                raise Problem('这段墙面已有门窗，请留出间隔。',409)
-    return {**item,'wallId':wall_id,'wallT':t,'x':x,'y':y,'rotation':degrees(atan2(dy,dx))%360}
+                raise Problem('这段墙面已有门窗或壁挂物，请留出间隔。',409)
+    result={**item,'wallId':wall_id,'wallT':t,'x':x,'y':y,'rotation':angle%360}
+    if surface: result['wallSide']=side
+    return result
 
 
 def walkable_walls(walls, items, types):

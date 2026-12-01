@@ -49,13 +49,13 @@ class Cleaning:
 
     def geometry(self,db,ident):
         s=self.store
-        rooms=s.all(db,'room')
+        rooms=[{k:r[k] for k in ('id','name','x','y','width','depth')} for r in s.all(db,'room')]
         walls=s.all(db,'wall')
         obstacles=[]
         items=s.all(db,'item')
         for item in items:
             type_=self.home.types[item['typeId']]
-            if item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall'):
+            if item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall','ceiling'):
                 obstacles.append([item['x'],item['y'],item['rotation'],type_['width'],type_['depth']])
         return rooms,walkable_walls(walls,items,self.home.types),obstacles
 

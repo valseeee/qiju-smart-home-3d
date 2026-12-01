@@ -145,6 +145,66 @@ class Workflows(unittest.TestCase):
         without_id={k:v for k,v in new.items() if k!='id'}
         self.assertEqual(self.home.import_items({'items':[without_id]})['count'],1)
 
+    def test_showcase_preview_apply_and_undo(self):
+        self.home.room({'name':'会客室'},'living')
+        self.home.assistant.save_profile({'roomId':'living','brightness':41,'temperature':24.5,'suggestions':False})
+        original=self.home.backup.export()
+        display=self.home.backup.showcase()
+        self.assertEqual(len(display['rooms']),6)
+        self.assertAlmostEqual(sum(r['width']*r['depth'] for r in display['rooms']),96)
+        self.assertGreaterEqual(len(display['items']),80)
+        self.assertEqual(len(original['items']),len(self.home.snapshot()['items']))
+        openings=[i for i in display['items'] if self.home.types[i['typeId']]['model'].get('mount')]
+        self.assertEqual(len(openings),12)
+        self.assertTrue(all(i.get('wallId') for i in openings))
+        prepared=self.home.backup.showcase(prepare=True)
+        self.assertIn('会客室',prepared['missingSceneRooms'])
+        self.home.room({'floorFinish':'terrazzo'},'living')
+        with self.assertRaises(Problem):
+            self.home.backup.restore(prepared)
+        self.home.backup.restore(self.home.backup.showcase(prepare=True))
+        house=self.home.snapshot()
+        self.assertEqual(house['preferences'],original['preferences'])
+        self.assertEqual(house['scenes'],original['scenes'])
+        self.assertEqual(house['env']['updatedAt'],original['env']['updatedAt'])
+        self.assertEqual(self.item('sy-cushion')['roomId'],'living')
+        for room in house['rooms']:
+            with self.subTest(room=room['name']):
+                plan=self.home.cleaning.preview({'roomId':room['id'],'robotId':'sy-robot'})
+                self.assertGreater(plan['total'],0)
+        undo=self.home.backup.preview(undo=True)
+        self.home.backup.restore({'previewToken':undo['previewToken']},undo=True)
+        restored=self.home.snapshot()
+        self.assertEqual([i['id'] for i in restored['items']],[i['id'] for i in original['items']])
+        self.assertEqual(next(r for r in restored['rooms'] if r['id']=='living')['floorFinish'],'terrazzo')
+
+    def test_room_finishes_and_ceiling_device(self):
+        with self.assertRaises(Problem):
+            self.home.room({'floorFinish':'unknown'},'living')
+        request={'robotId':'cleaner','roomId':'living'}
+        plan=self.home.cleaning.preview(request)
+        self.home.room({'floorFinish':'walnut'},'living')
+        self.assertEqual(self.home.cleaning.preview(request)['previewToken'],plan['previewToken'])
+        self.assertEqual(next(r for r in self.home.backup.export()['rooms'] if r['id']=='living')['floorFinish'],'walnut')
+        self.home.backup.restore(self.home.backup.showcase(prepare=True))
+        result=self.home.command('sy-fan',{'key':'fan_speed','value':'high','requestId':'fan-high'})
+        self.assertEqual(result['status'],'success')
+        self.assertEqual(self.item('sy-fan')['state']['fan_speed'],'high')
+
+    def test_wall_art_mounts_on_the_room_side_and_follows_its_wall(self):
+        row={'name':'三联画','typeId':'terraRelief','x':4.23,'y':.09,'roomId':'living'}
+        art=self.home.save_item(row)
+        self.assertEqual((art['wallId'],art['wallSide']),('w1',1))
+        self.assertAlmostEqual(art['y'],.06+self.home.types['terraRelief']['depth']/2)
+        with self.assertRaises(Problem):
+            self.home.save_item({**row,'x':4,'y':2})
+        with self.assertRaises(Problem):
+            self.home.save_item({**row,'x':1.7})
+        self.home.wall({'y1':.1,'y2':.1},'w1')
+        self.assertAlmostEqual(self.item(art['id'])['y'],art['y']+.1)
+        exported=self.home.backup.export()
+        self.assertEqual(next(i for i in exported['items'] if i['id']==art['id'])['wallSide'],1)
+
     def test_room_coordinates_and_legacy_backup_preview(self):
         with self.assertRaises(Problem):
             self.home.save_item({'x':10,'y':6,'roomId':'living'},'light')
