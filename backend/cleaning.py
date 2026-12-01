@@ -4,7 +4,10 @@ import threading
 import time
 from math import dist
 from uuid import uuid4
+
+import httpx
 from . import device
+from .openings import walkable_walls
 from .control import Problem, text
 from .route import DRAIN, Grid, contains, fingerprint
 
@@ -46,14 +49,15 @@ class Cleaning:
 
     def geometry(self,db,ident):
         s=self.store
-        rooms=s.all(db,'room')
+        rooms=[{k:r[k] for k in ('id','name','x','y','width','depth')} for r in s.all(db,'room')]
         walls=s.all(db,'wall')
         obstacles=[]
-        for item in s.all(db,'item'):
+        items=s.all(db,'item')
+        for item in items:
             type_=self.home.types[item['typeId']]
-            if item['id']!=ident and (not type_['capabilities'] or type_.get('mobile')):
+            if item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall','ceiling'):
                 obstacles.append([item['x'],item['y'],item['rotation'],type_['width'],type_['depth']])
-        return rooms,walls,obstacles
+        return rooms,walkable_walls(walls,items,self.home.types),obstacles
 
     def plan(self,db,payload):
         item=self.robot(db,payload.get('robotId'))
@@ -108,6 +112,13 @@ class Cleaning:
         with self.home.lock,s.transaction(write=True) as db:
             robot=self.robot(db,payload.get('robotId'))
             task=self.current(db)
+            if action=='return' and (not task or task['robotId']!=robot['id']):
+                if task and task['phase'] in ACTIVE:
+                    raise Problem('另一台机器人正在执行任务，请等待它结束。',409)
+                if 'dock' not in robot:
+                    raise Problem('此机器人尚无离座记录。',409)
+                task={'id':'current','robotId':robot['id'],'roomId':robot['roomId'],'dock':robot['dock'],
+                      'goals':[],'coveredCells':[],'covered':0,'total':0,'trace':[]}
             if action=='recharge':
                 if self.is_reserved(db,robot['id']):
                     raise Problem('结束当前任务后才能充电。',409)
@@ -164,7 +175,13 @@ class Cleaning:
         next_index=min(task['index']+6,len(task['route'])-1)
         start=task['index']
         path=task['route'][start:next_index+1]
-        pose=device.move(item,path,DRAIN)
+        try:
+            pose=device.move(item,path,DRAIN)
+        except httpx.HTTPError:
+            self.stop(db,task,'blocked')
+            task['message']='模拟器没有确认移动，保留最后一次确认的位置。'
+            s.put(db,'cleaning',task)
+            return False
         room=next((r for r in reversed(geom[0]) if contains(r,(pose['x'],pose['y']))),None)
         if room:
             pose['roomId']=room['id']
@@ -180,6 +197,7 @@ class Cleaning:
         if next_index==len(task['route'])-1:
             self.stop(db,task,task['finish'])
             return False
+        s.add_log(db,pose)
         if next_index>=task['cleanEnd']:
             task.update(phase='returning',message=MESSAGES['returning'])
         s.put(db,'cleaning',task)

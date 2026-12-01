@@ -148,8 +148,8 @@
       "name": "餐桌",
       "typeId": "table",
       "roomId": "living",
-      "x": 4.0,
-      "y": 3.2,
+      "x": 4.45,
+      "y": 3.36,
       "rotation": 0,
       "state": {}
     },
@@ -159,7 +159,7 @@
       "typeId": "ac",
       "roomId": "living",
       "x": 5.63,
-      "y": 0.48,
+      "y": 0.21,
       "rotation": 0,
       "state": {}
     },
@@ -181,9 +181,9 @@
       "name": "客厅窗帘",
       "typeId": "curtain",
       "roomId": "living",
-      "x": 0.7,
-      "y": 1.15,
-      "rotation": 0,
+      "x": 0.16,
+      "y": 1.45,
+      "rotation": 90,
       "state": {}
     },
     {
@@ -222,7 +222,7 @@
       "typeId": "ac",
       "roomId": "bedroom",
       "x": 10.5,
-      "y": 0.46,
+      "y": 0.21,
       "rotation": 0,
       "state": {}
     },
@@ -284,6 +284,310 @@
       "x": 5.875,
       "y": 6.125,
       "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "library",
+      "name": "高书架",
+      "typeId": "shelf",
+      "roomId": "study",
+      "x": 7.64,
+      "y": 7.04,
+      "rotation": 90,
+      "state": {}
+    },
+    {
+      "id": "office",
+      "name": "办公椅",
+      "typeId": "officeChair",
+      "roomId": "study",
+      "x": 9.63,
+      "y": 6.12,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "screen",
+      "name": "显示器",
+      "typeId": "monitor",
+      "roomId": "study",
+      "x": 9.61,
+      "y": 5.4,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "plant-study",
+      "name": "落地绿植",
+      "typeId": "houseplant",
+      "roomId": "study",
+      "x": 11.49,
+      "y": 7.38,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "low-books",
+      "name": "矮书架",
+      "typeId": "shelfLow",
+      "roomId": "study",
+      "x": 10.75,
+      "y": 7.62,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "low-reading",
+      "name": "书籍组合",
+      "typeId": "books",
+      "roomId": "study",
+      "x": 10.9,
+      "y": 7.6,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "tv-unit",
+      "name": "电视柜",
+      "typeId": "tvstand",
+      "roomId": "living",
+      "x": 3.13,
+      "y": 0.42,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "tv-screen",
+      "name": "平板电视",
+      "typeId": "tv",
+      "roomId": "living",
+      "x": 3.13,
+      "y": 0.42,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "couch-rug",
+      "name": "方形地毯",
+      "typeId": "rug",
+      "roomId": "living",
+      "x": 3.4,
+      "y": 2.35,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "coffee-table",
+      "name": "木质茶几",
+      "typeId": "coffee",
+      "roomId": "living",
+      "x": 3.42,
+      "y": 2.56,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "green",
+      "name": "落地绿植",
+      "typeId": "houseplant",
+      "roomId": "living",
+      "x": 0.62,
+      "y": 3.9,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "accent",
+      "name": "布艺单椅",
+      "typeId": "armchair",
+      "roomId": "living",
+      "x": 5.78,
+      "y": 3.47,
+      "rotation": 320,
+      "state": {}
+    },
+    {
+      "id": "pouf",
+      "name": "沙发脚凳",
+      "typeId": "ottoman",
+      "roomId": "living",
+      "x": 5.3,
+      "y": 2.65,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "entry-bench",
+      "name": "软垫换鞋凳",
+      "typeId": "bench",
+      "roomId": "entry",
+      "x": 4.87,
+      "y": 5.68,
+      "rotation": 90,
+      "state": {}
+    },
+    {
+      "id": "coat-hook",
+      "name": "立式衣帽架",
+      "typeId": "coat",
+      "roomId": "entry",
+      "x": 6.86,
+      "y": 7.54,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "bedside",
+      "name": "床头柜",
+      "typeId": "nightstand",
+      "roomId": "bedroom",
+      "x": 8.16,
+      "y": 1.05,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "succ",
+      "name": "盆栽多肉",
+      "typeId": "succulent",
+      "roomId": "bedroom",
+      "x": 8.16,
+      "y": 1.05,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "dresser",
+      "name": "双门柜",
+      "typeId": "doubleCupboard",
+      "roomId": "bedroom",
+      "x": 11.56,
+      "y": 2.6,
+      "rotation": 270,
+      "state": {}
+    },
+    {
+      "id": "bed-rug",
+      "name": "圆形地毯",
+      "typeId": "roundRug",
+      "roomId": "bedroom",
+      "x": 9.39,
+      "y": 3.55,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "k-fridge",
+      "name": "双门冰箱",
+      "typeId": "fridge",
+      "roomId": "kitchen",
+      "x": 0.51,
+      "y": 7.4,
+      "rotation": 90,
+      "state": {}
+    },
+    {
+      "id": "k-hob",
+      "name": "电磁灶台",
+      "typeId": "hob",
+      "roomId": "kitchen",
+      "x": 0.5,
+      "y": 6.45,
+      "rotation": 90,
+      "state": {}
+    },
+    {
+      "id": "k-sink",
+      "name": "洗涤台",
+      "typeId": "sink",
+      "roomId": "kitchen",
+      "x": 2.9,
+      "y": 5.08,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "k-base",
+      "name": "地柜",
+      "typeId": "baseCab",
+      "roomId": "kitchen",
+      "x": 3.76,
+      "y": 7.53,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "k-coffee",
+      "name": "咖啡机",
+      "typeId": "coffeeMaker",
+      "roomId": "kitchen",
+      "x": 3.8,
+      "y": 7.55,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "k-bin",
+      "name": "垃圾桶",
+      "typeId": "bin",
+      "roomId": "kitchen",
+      "x": 4.12,
+      "y": 6.25,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "d-chair",
+      "name": "软垫餐椅",
+      "typeId": "diningChair",
+      "roomId": "living",
+      "x": 4.25,
+      "y": 3.87,
+      "rotation": 180,
+      "state": {}
+    },
+    {
+      "id": "window-living",
+      "typeId": "casement",
+      "name": "客厅采光窗",
+      "roomId": "living",
+      "x": 1.7,
+      "y": 0,
+      "rotation": 0,
+      "wallId": "w1",
+      "state": {}
+    },
+    {
+      "id": "window-bed",
+      "typeId": "casement",
+      "name": "卧室采光窗",
+      "roomId": "bedroom",
+      "x": 8.35,
+      "y": 0,
+      "rotation": 0,
+      "wallId": "w1",
+      "state": {}
+    },
+    {
+      "id": "window-kitchen",
+      "typeId": "transom",
+      "name": "厨房高侧窗",
+      "roomId": "kitchen",
+      "x": 0,
+      "y": 5.83,
+      "rotation": 0,
+      "wallId": "w5",
+      "state": {}
+    },
+    {
+      "id": "door-study",
+      "typeId": "doorframe",
+      "name": "书房常开门框",
+      "roomId": "study",
+      "x": 8.14,
+      "y": 4.65,
+      "rotation": 0,
+      "wallId": "w11",
       "state": {}
     }
   ]

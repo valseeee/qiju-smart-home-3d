@@ -3,11 +3,13 @@ import time
 import uuid
 import threading
 from .assistant import Assistant
-from .backup import Backup
+from .backup import Backup, ID_PATTERN, LIMITS, validate_dock
 from .cleaning import Cleaning
 from .route import contains, fingerprint
 from .control import Control, Problem, number, text
-from .rules import plan_environment, plan_scene
+from .rules import plan_environment, plan_scene, UnrecognizedInstruction
+from . import local_language
+from .openings import attach
 from .storage import read_config
 
 def uid():
@@ -20,6 +22,7 @@ class Home:
     def __init__(self,store,blank=False):
         self.store=store
         self.types={t['id']:t for t in read_config('types')}
+        self.finishes={f['id']:f for f in read_config('finishes')}
         self.control=Control(store,self.types)
         self.lock=threading.RLock()
         self.scene_events={}
@@ -61,19 +64,19 @@ class Home:
         s=self.store
         with s.transaction() as db:
             return dict(rooms=s.all(db,'room'),walls=s.all(db,'wall'),items=s.all(db,'item'),
-                        types=list(self.types.values()),env=s.get(db,'setting','env'),
+                        types=list(self.types.values()),finishes=list(self.finishes.values()),env=s.get(db,'setting','env'),
                         scenes=[r['scene'] for r in s.all(db,'setting') if r['id'].startswith('scene:')],
                         runs=s.recent(db,'scene_run',8),commands=s.recent(db,'command',30),
                         cleaning=self.cleaning.public(db),preferences=self.assistant.profile(db),
                         backupStatus=self.backup.status(db))
 
-    def build_item(self,db,payload,previous=None,ident=None,room_ids=None):
+    def build_item(self,db,payload,previous=None,ident=None,rooms=None,walls=None,peers=None,reconcile_room=False):
         previous=previous or {}
         values={**previous,**payload}
         type_id=text(values.get('typeId'),'家具类型')
         room_id=text(values.get('roomId'),'房间编号')
-        room_exists=room_id in room_ids if room_ids is not None else self.store.get(db,'room',room_id)
-        if type_id not in self.types or not room_exists:
+        room=rooms.get(room_id) if rooms is not None else self.store.get(db,'room',room_id)
+        if type_id not in self.types or not room:
             raise Problem('请选择已存在的类型与房间。')
         if previous and previous['typeId']!=type_id:
             raise Problem('已布放物品的类型固定，可创建新物品。')
@@ -83,7 +86,7 @@ class Home:
         item={'id':previous.get('id') or ident or uid(),'name':text(values.get('name'),'名称'),
               'typeId':type_id,'roomId':room_id,'x':number(values.get('x'),0,12,'横坐标'),
               'y':number(values.get('y'),0,8,'纵坐标'),
-              'rotation':number(values.get('rotation',0),0,359,'旋转角度'),
+              'rotation':number(values.get('rotation',0),0,360,'旋转角度')%360,
               'connection':connection,'state':{c['key']:c['initial'] for c in self.types[type_id]['capabilities']},
               'updatedAt':time.time(),'holdUntil':0}
         if previous:
@@ -92,6 +95,29 @@ class Home:
                 item['lastManualAt']=previous['lastManualAt']
             if 'dock' in previous and (item['x'],item['y'])==(previous['x'],previous['y']):
                 item['dock']=previous['dock']
+        template=self.types[type_id]
+        shelf_level=values.get('shelfLevel')
+        if shelf_level is not None:
+            levels=max(len(t['model'].get('shelfHeights',[])) for t in self.types.values())
+            if template['model'].get('layer')!='surface' or type(shelf_level) is not int or not 1<=shelf_level<=levels:
+                raise Problem('请选择有效的书架层板。')
+            item['shelfLevel']=shelf_level
+        if template['model'].get('mount') or template['model'].get('wallMounted'):
+            candidates=self.store.all(db,'wall') if walls is None else walls
+            neighbors=self.store.all(db,'item') if peers is None else peers
+            preferred=payload.get('wallId') or (previous.get('wallId') if 'x' not in payload and 'y' not in payload else None)
+            side=payload.get('wallSide')
+            if side is None and 'x' not in payload and 'y' not in payload:
+                side=previous.get('wallSide')
+            item=attach(item,template,candidates,neighbors,self.types,preferred,side,room)
+        if not contains(room,(item['x'],item['y'])):
+            # Existing households may contain an old assignment. Metadata-only edits keep it intact.
+            if previous and all(item[k]==previous[k] for k in ('x','y','roomId')):
+                return item
+            matches=[r for r in rooms.values() if contains(r,(item['x'],item['y']))] if reconcile_room else []
+            if len(matches)!=1:
+                raise Problem(f'「{item["name"]}」的中心坐标不在「{room["name"]}」内，请调整坐标或所属房间。')
+            item['roomId']=matches[0]['id']
         return item
 
     def save_item(self,payload,ident=None):
@@ -116,28 +142,47 @@ class Home:
 
     def import_items(self,payload):
         rows=payload.get('items')
-        if not isinstance(rows,list) or not 1<=len(rows)<=200 or not all(isinstance(r,dict) for r in rows):
-            raise Problem('导入文件须包含 1–200 条物品记录。')
+        if not isinstance(rows,list) or len(rows)>LIMITS['items'] or not all(isinstance(r,dict) for r in rows):
+            raise Problem(f'导入文件须包含物品数组，最多 {LIMITS["items"]} 件。')
         s=self.store
         with s.transaction(write=True) as db:
+            existing={i['id']:i for i in s.all(db,'item')}
+            rooms={r['id']:r for r in s.all(db,'room')}
+            peers=list(existing.values())
+            walls=s.all(db,'wall')
             validated=[]
+            seen=set()
+            skipped=0
             for index,row in enumerate(rows,1):
                 try:
-                    item=self.build_item(db,row)
+                    ident=row.get('id')
+                    if 'id' in row:
+                        if not isinstance(ident,str) or not ID_PATTERN.fullmatch(ident) or ident in seen:
+                            raise Problem('物品编号无效或在文件中重复。')
+                        seen.add(ident)
+                        if ident in existing:
+                            if row.get('typeId')!=existing[ident]['typeId']:
+                                raise Problem('此编号已属于另一种物品。')
+                            skipped+=1
+                            continue
+                    item=self.build_item(db,row,ident=ident,rooms=rooms,walls=walls,peers=peers)
                     state=row.get('state',{})
                     if not isinstance(state,dict):
                         raise Problem('状态须为对象。')
                     for key,value in state.items():
                         self.control.validate(item['typeId'],key,value,write=False)
                     item['state'].update(state)
+                    if 'dock' in row:
+                        item['dock']=validate_dock(row['dock'],self.types[item['typeId']])
                     validated.append(item)
+                    peers.append(item)
                 except Problem as exc:
                     raise Problem(f'第 {index} 条记录：{exc}') from exc
             for item in validated:
                 s.put(db,'item',item)
                 if item['state']:
                     s.add_log(db,item)
-        return {'count':len(validated)}
+        return {'count':len(validated),'skipped':skipped}
 
     def build_room(self,p,ident=None):
         x,y=number(p.get('x'),0,12,'房间横坐标'),number(p.get('y'),0,8,'房间纵坐标')
@@ -145,8 +190,14 @@ class Home:
         depth=number(p.get('depth'),.5,8,'房间深度')
         if x+width>12+1e-9 or y+depth>8+1e-9:
             raise Problem('房间超出图纸边界，请调整起点或尺寸。')
-        return {'id':ident or uid(),'name':text(p.get('name'),'房间名称'),'x':x,'y':y,'width':width,
-                'depth':depth,'color':'#e3eee6'}
+        room={'id':ident or uid(),'name':text(p.get('name'),'房间名称'),'x':x,'y':y,'width':width,
+              'depth':depth,'color':'#e3eee6'}
+        finish=p.get('floorFinish')
+        if finish not in (None,''):
+            if not isinstance(finish,str) or finish not in self.finishes:
+                raise Problem('请选择模型库中的地面材质。')
+            room['floorFinish']=finish
+        return room
 
     def room(self,p,ident=None):
         s=self.store
@@ -182,9 +233,27 @@ class Home:
             raise Problem('请选择两个不同的墙体端点。')
         return wall
 
-    def wall(self,p):
-        wall=self.build_wall(p)
+    def wall(self,p,ident=None):
         with self.store.transaction(write=True) as db:
+            prior=self.store.get(db,'wall',ident) if ident else None
+            if ident and not prior:
+                raise Problem('墙段已不存在。',404)
+            wall=self.build_wall({**(prior or {}),**p},ident)
+            if prior:
+                items=self.store.all(db,'item')
+                rooms=self.store.all(db,'room')
+                adjusted=[]
+                for child in (row for row in items if row.get('wallId')==ident):
+                    t=child['wallT']
+                    updated={**child,'x':wall['x1']+t*(wall['x2']-wall['x1']),'y':wall['y1']+t*(wall['y2']-wall['y1'])}
+                    updated=attach(updated,self.types[child['typeId']],[wall],adjusted,self.types,ident,child.get('wallSide'))
+                    allowed=[r for r in rooms if contains(r,(updated['x'],updated['y']))]
+                    if not allowed:
+                        raise Problem('移墙后有附着物位于房间之外，请调整墙端点。')
+                    if child['roomId'] not in (r['id'] for r in allowed):
+                        updated['roomId']=allowed[0]['id']
+                    self.store.put(db,'item',updated)
+                    adjusted.append(updated)
             self.store.put(db,'wall',wall)
         return wall
 
@@ -194,6 +263,8 @@ class Home:
                 raise Problem('所选对象已不存在。',404)
             if table=='item' and self.cleaning.is_reserved(db,ident):
                 raise Problem('请结束清扫任务后再移除机器人。',409)
+            if table=='wall' and any(i.get('wallId')==ident for i in self.store.all(db,'item')):
+                raise Problem('请先移动或移除墙上的门窗和壁挂物。',409)
             if table=='room':
                 if any(item['roomId']==ident for item in self.store.all(db,'item')):
                     raise Problem('请先移动或移除房间内的物品，再移除此房间。',409)
@@ -307,8 +378,15 @@ class Home:
                     self._execute(step,run['id']+'-'+str(idx),'scene',run['startedAt'])
                     with s.transaction(write=True) as db:
                         s.put(db,'scene_run',run)
-            issues=any(step['status'] in {'failed','timeout'} or step.get('protected') for step in run['steps'])
-            run['status']='partial' if issues else 'success'
+            steps=run['steps']
+            if all(step.get('blockedBy') for step in steps):
+                run['status']='skipped'
+            elif all(step['status'] in {'failed','timeout'} for step in steps):
+                run['status']='failed'
+            elif any(step.get('blockedBy') or step.get('protected') or step['status'] in {'failed','timeout'} for step in steps):
+                run['status']='partial'
+            else:
+                run['status']='success'
         finally:
             with self.lock:
                 self.scene_events.pop(run['id'],None)
@@ -331,13 +409,17 @@ class Home:
         except Problem as exc:
             step.update(status='failed',message=str(exc))
 
+    @staticmethod
+    def readings(p):
+        return {k:number(p.get(k),lo,hi,label) for k,lo,hi,label in (
+            ('indoor',-20,55,'室温'),('outdoor',-45,60,'室外温度'),
+            ('humidity',0,100,'湿度'),('lux',0,100000,'光照'))}
+
     def build_environment(self,p):
-        env={'id':'env','season':p.get('season'),'updatedAt':time.time(),'decisions':[]}
+        env={'id':'env','season':p.get('season'),'updatedAt':time.time(),'decisions':[],**self.readings(p)}
         if env['season'] not in ('summer','winter','spring','autumn'):
             raise Problem('请选择季节。')
-        for key,lo,hi,label in [('indoor',-20,55,'室温'),('outdoor',-45,60,'室外温度'),
-                                ('humidity',0,100,'湿度'),('lux',0,100000,'光照'),
-                                ('luxThreshold',0,100000,'光照阈值'),('humidityThreshold',0,100,'湿度阈值')]:
+        for key,lo,hi,label in [('luxThreshold',0,100000,'光照阈值'),('humidityThreshold',0,100,'湿度阈值')]:
             env[key]=number(p.get(key),lo,hi,label)
         for key in ('occupied','automatic'):
             if type(p.get(key)) is not bool:
@@ -350,6 +432,10 @@ class Home:
         env=self.build_environment(p)
         with self.lock:
             with s.transaction(write=True) as db:
+                previous=s.get(db,'setting','env')
+                env['updatedAt']=time.time()
+                history=[*previous.get('samples',[]),{'time':previous['updatedAt'],**self.readings(previous)}]
+                env['samples']=[row for row in history if row['time']<=env['updatedAt']][-23:]
                 s.put(db,'setting',env)
                 items=s.all(db,'item')
                 busy=any(r['status']=='running' for r in s.all(db,'scene_run'))
@@ -366,6 +452,26 @@ class Home:
         return env
 
     def language(self,p,execute=False):
+        try:
+            return self._language(p,execute)
+        except UnrecognizedInstruction as error:
+            if execute:
+                raise
+            # The model only proposes a preview. Network inference runs outside the household lock.
+            original=p['query'].strip()
+            canonical=local_language.normalize(original)
+            if not canonical:
+                raise
+            try:
+                step=self._language({**p,'query':canonical},False)
+            except Problem:
+                raise error from None
+            if not local_language.matches_request(original,canonical,step,self.types[step['typeId']]):
+                raise error
+            step['reason']=f'本地模型将原话理解为「{canonical}」。{step["reason"]}'
+            return step
+
+    def _language(self,p,execute):
         query=text(p.get('query'),'中文指令',80)
         with self.lock:
             s=self.store
@@ -381,7 +487,7 @@ class Home:
                 item=s.get(db,'item',step['itemId'])
                 cap=self.control.validate(item['typeId'],step['key'],step['value'])
                 room=s.get(db,'room',item['roomId'])
-            step.update(query=query,label=cap['label'],unit=cap.get('unit',''),room=room['name'],
+            step.update(query=query,typeId=item['typeId'],label=cap['label'],unit=cap.get('unit',''),room=room['name'],
                         contextId=p.get('contextId') if isinstance(p.get('contextId'),str) else None,
                         before=item['state'].get(step['key']),connection=item['connection'])
             if execute:

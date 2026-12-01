@@ -1,0 +1,16 @@
+.git
+data
+交付
+.gitmodules
+**/__pycache__
+**/node_modules
+frontend/.home3d
+frontend/dist
+third_party/**
+!third_party/NOTICE.txt
+!third_party/Home3D/
+!third_party/Home3D/frontend/
+!third_party/Home3D/frontend/src/
+!third_party/Home3D/frontend/src/engine/
+!third_party/Home3D/frontend/src/engine/*.js
+.env*

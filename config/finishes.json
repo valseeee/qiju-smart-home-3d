@@ -1,0 +1,6 @@
+[
+  {"id":"oak","name":"白橡木长板","pattern":"plank","base":"#c5a789","grain":"#917355","plan":"#ede2ce","repeat":2.4},
+  {"id":"walnut","name":"烟熏胡桃木拼花","pattern":"parquet","base":"#a07c60","grain":"#674e40","plan":"#e4d1bd","repeat":1.8},
+  {"id":"limestone","name":"暖灰石灰岩","pattern":"tile","base":"#c4bbb0","grain":"#938c83","plan":"#e6e1d7","repeat":1.2},
+  {"id":"terrazzo","name":"青瓷水磨石","pattern":"terrazzo","base":"#b0c4ba","grain":"#718e85","plan":"#dce9e1","repeat":1.2}
+]

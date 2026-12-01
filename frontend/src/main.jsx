@@ -1,0 +1,83 @@
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {Brand,Login,Navigation,PageHeading,routes} from './Shell.jsx';
+import Studio from './Studio.jsx';
+import Inventory from './Inventory.jsx';
+import Scenes from './Scenes.jsx';
+import Environment from './Environment.jsx';
+import {Cleaning,Logs} from './Pages.jsx';
+import {Assistant,Backup} from './Household.jsx';
+import {Modal,FeedbackContext} from './Common.jsx';
+import {ItemEditor,RoomEditor,SceneEditor,WallEditor,Steps} from './Editors.jsx';
+import {place,turn} from './layout.js';
+import {api} from './api.js';
+import './style.css';
+import './studio.css';
+import './workspaces.css';
+
+const availableView=()=>routes.some(p=>p[0]===location.hash.slice(1))?location.hash.slice(1):'studio';
+function App(){
+  const [home,setHome]=useState(null),[ready,setReady]=useState(false),[auth,setAuth]=useState(false),[error,setError]=useState(''),[link,setLink]=useState('正在连接');
+  const [tab,setTab]=useState(availableView),[selected,pick]=useState('light'),[dialog,setDialog]=useState(null),[message,setMessage]=useState(null);
+  const timer=useRef(null),generation=useRef(0),busy=useRef(new Set()),dialogSerial=useRef(0);
+  const notify=useCallback((text,bad=false)=>{setMessage({text,bad});clearTimeout(timer.current);timer.current=setTimeout(()=>setMessage(null),4200);},[]);
+  const sync=useCallback(async()=>{const g=++generation.current;const next=await api('/home');if(g===generation.current)setHome(next);return next;},[]);
+  function signOut(){generation.current++;dialogSerial.current++;setAuth(false);setHome(null);setDialog(null);setReady(true);setLink('正在连接');}
+  useEffect(()=>{function hash(){setTab(availableView());setDialog(null);dialogSerial.current++;}
+    window.addEventListener('hashchange',hash);window.addEventListener('qiju:signed-out',signOut);
+    api('/session').then(async s=>{if(s.authenticated){await sync();setAuth(true);}}).catch(e=>setError(e.message)).finally(()=>setReady(true));
+    return()=>{window.removeEventListener('hashchange',hash);window.removeEventListener('qiju:signed-out',signOut);};},[]);
+  useEffect(()=>{
+    if(!auth)return;
+    let stopped=false,socket,retry,delay=800;let missing=false;
+    function open(){
+      if(stopped)return;
+      socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/state');
+      socket.onopen=()=>{delay=800;missing=false;setLink('实时同步');};
+      socket.onmessage=e=>{if(stopped)return;const frame=JSON.parse(e.data);if(frame.type==='state'){generation.current++;setHome(frame.home);}};
+      socket.onclose=e=>{if(stopped)return;if(e.code===1008){signOut();return;}missing=true;setLink('正在重连');retry=setTimeout(open,delay);delay=Math.min(delay*2,8000);};
+    }
+    open();const fallback=setInterval(()=>{if(missing)sync().catch(()=>{});},3000);
+    return()=>{stopped=true;clearTimeout(retry);clearInterval(fallback);socket?.close();};
+  },[auth,sync]);
+  async function run(fn){try{return await fn();}catch(e){notify(e.message||'操作失败',true);return null;}}
+  function mutate(path,method,p,msg){
+    // One user gesture per endpoint until its outcome comes back (including double taps).
+    const key=method+path;if(busy.current.has(key))return Promise.resolve(null);busy.current.add(key);
+    return run(async()=>{try{const r=await api(path,method,p);await sync();if(msg)notify(typeof msg==='function'?msg(r):msg,['failed','timeout'].includes(r?.status));return r;}finally{busy.current.delete(key);}});
+  }
+  async function login(username,password){try{await api('/login','POST',{username,password});await sync();setAuth(true);setError('');}catch(e){setError(e.message);}}
+  function nav(id){location.hash=id;setTab(id);setDialog(null);}
+  const close=()=>{dialogSerial.current++;setDialog(null);};
+  const editItem=item=>setDialog({kind:'item',item}), editRoom=room=>setDialog({kind:'room',room}), editScene=scene=>setDialog({kind:'scene',scene});
+  const remove=(group,id,name)=>setDialog({kind:'delete',group,id,name});
+  function rotate(item){
+    const type=home.types.find(t=>t.id===item.typeId), rotation=turn(item.rotation+15);
+    return run(()=>{
+      place(home,type,item.x,item.y,rotation,item.id,true);
+      return mutate('/items/'+item.id,'PATCH',{rotation},'朝向已保存');
+    });
+  }
+  function showScene(scene){if(!scene)return;const ticket=++dialogSerial.current;run(async()=>{const forecast=await api('/scenes/'+scene.id+'/preview');if(ticket===dialogSerial.current)setDialog({kind:'forecast',forecast});});}
+  if(!ready)return <main className="loading"><Brand/><p>正在连接家庭工作台…</p></main>;
+  if(!auth||!home)return <Login onLogin={login} error={error}/>;
+  const select=id=>pick(id);
+  const props={home,selected,select,mutate,notify,editItem,editRoom,editScene,rotate,showScene,run,
+    removeItem:item=>remove('items',item.id,item.name),editWall:id=>setDialog({kind:'wall',wall:home.walls.find(w=>w.id===id)})};
+  const Page={studio:Studio,items:Inventory,scenes:Scenes,environment:Environment,cleaning:Cleaning,assistant:Assistant,logs:Logs,backup:Backup}[tab]||Studio;
+  return <FeedbackContext.Provider value={message}><div className="shell"><a className="skip-link" href="#workspace" onClick={e=>{e.preventDefault();document.getElementById('workspace')?.focus();}}>跳到工作区</a>
+    <Navigation {...{tab,nav,link}} logout={()=>run(async()=>{await api('/logout','POST',{});signOut();})}/>
+    <main className={'workspace page-'+tab} id="workspace" tabIndex={-1}>{['cleaning','assistant','logs','backup'].includes(tab)&&<PageHeading tab={tab}/>}
+      <Page {...props} key={tab==='assistant'||tab==='environment'?tab+(home.backupStatus?.savedAt||''):tab}/>
+    </main>
+    {dialog?.kind==='room'&&<RoomEditor {...dialog} finishes={home.finishes} {...{mutate,close}} remove={r=>remove('rooms',r.id,r.name)}/>}
+    {dialog?.kind==='wall'&&<WallEditor wall={dialog.wall} {...{mutate,close}} remove={()=>remove('walls',dialog.wall.id,'该墙段')}/>}
+    {dialog?.kind==='item'&&<ItemEditor {...dialog} {...{home,mutate,close,onSelect:select}}/>}
+    {dialog?.kind==='scene'&&<SceneEditor {...dialog} {...{home,mutate,close}}/>}
+    {dialog?.kind==='delete'&&<Modal title={'移除'+dialog.name} close={close}><p>确认从户型中移除「{dialog.name}」？</p><footer><button onClick={close}>取消</button><button className="danger" onClick={async()=>{if(await mutate('/'+dialog.group+'/'+dialog.id,'DELETE',undefined,'已移除'))close();}}>确认移除</button></footer></Modal>}
+    {dialog?.kind==='forecast'&&<Modal title={dialog.forecast.scene.name} wide close={close}><p>{dialog.forecast.scene.description}</p><Steps steps={dialog.forecast.steps}/><footer>{dialog.forecast.steps.some(s=>s.blockedBy==='stale_sample')&&<button onClick={()=>nav('environment')}>更新环境样本</button>}<button onClick={()=>showScene(dialog.forecast.scene)}>刷新预演</button><button className="primary" onClick={async()=>{
+      const f=dialog.forecast;if(await mutate('/scenes/'+f.scene.id+'/runs','POST',{previewToken:f.previewToken},'场景已启动')){close();nav('scenes');}}}>启动场景</button></footer></Modal>}
+    {message&&!dialog&&<div className={'toast '+(message.bad?'bad':'')} role="status">{message.text}</div>}
+  </div></FeedbackContext.Provider>;
+}
+createRoot(document.getElementById('app')).render(<App/>);

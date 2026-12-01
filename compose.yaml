@@ -1,0 +1,72 @@
+name: qiju
+x-service: &service
+  pull_policy: never
+  image: qiju-smart-home:1.0
+services:
+  init:
+    <<: *service
+    command: ["python", "-m", "backend.init_secrets"]
+    volumes: [credentials:/run/qiju]
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qiju
+      POSTGRES_DB: qiju
+      POSTGRES_PASSWORD_FILE: /run/qiju/database
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes:
+      - household:/var/lib/postgresql/data
+      - credentials:/run/qiju:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qiju -d qiju"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  simulator:
+    <<: *service
+    command: ["uvicorn","backend.simulator:app","--host","0.0.0.0","--port","8766","--no-access-log"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8766/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  language:
+    profiles: ["ai"]
+    image: ollama/ollama:0.11.10
+    environment:
+      QIJU_OLLAMA_MODEL: ${QIJU_OLLAMA_MODEL-qwen2.5:0.5b}
+    volumes: [language_models:/root/.ollama]
+    healthcheck:
+      test: ["CMD","ollama","list"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    <<: *service
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+      simulator: {condition: service_healthy}
+    environment:
+      PGHOST: db
+      PGUSER: qiju
+      PGDATABASE: qiju
+      POSTGRES_PASSWORD_FILE: /run/qiju/database
+      QIJU_PASSWORD_FILE: /run/qiju/admin
+      QIJU_PASSWORD: ${QIJU_PASSWORD:-}
+      QIJU_SIMULATOR_URL: http://simulator:8766
+      QIJU_OLLAMA_URL: ${QIJU_OLLAMA_URL:-http://language:11434}
+      QIJU_OLLAMA_MODEL: ${QIJU_OLLAMA_MODEL-qwen2.5:0.5b}
+      QIJU_SEED: ${QIJU_SEED:-demo}
+    volumes: [credentials:/run/qiju:ro]
+    ports: ["127.0.0.1:${QIJU_PORT:-8765}:8765"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  household:
+  credentials:
+  language_models:
