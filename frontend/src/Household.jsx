@@ -48,5 +48,7 @@ export function Backup({home,mutate,run}){
     <button disabled={!file} onClick={()=>run(async()=>{if(file.size>1046528)throw Error('备份超过 1 MiB');await preview(false);})}>预览恢复</button>
     {home.backupStatus&&<div className="notice"><p>恢复前快照 · {formatTime(home.backupStatus.savedAt)}</p><button onClick={()=>run(()=>preview(true))}>预览上一个版本</button></div>}</section>
     {pending&&<Modal title={pending.undo?'恢复上一个版本':'确认替换户型'} close={()=>setPending(null)}><table><thead><tr><th>项目</th><th>当前</th><th>恢复后</th></tr></thead><tbody>{Object.entries({rooms:'房间',walls:'墙体',items:'物品',scenes:'场景'}).map(([k,n])=><tr key={k}><td>{n}</td><td>{pending.current[k]}</td><td>{pending.incoming[k]}</td></tr>)}</tbody></table>
+      {!!pending.roomCorrections?.length&&<details><summary>{pending.roomCorrections.length} 件物品将按坐标校正所属房间</summary>
+        <ul>{pending.roomCorrections.map((c,i)=><li key={i}>{c.name} → {c.room}</li>)}</ul></details>}
       <footer><button onClick={()=>run(()=>preview(pending.undo,pending.model))}>刷新预览</button><button className="primary" onClick={async()=>{if(await mutate('/backups/'+(pending.undo?'undo':'restore'),'POST',{backup:pending.model,previewToken:pending.previewToken},'整屋配置已恢复'))setPending(null);}}>确认恢复</button></footer></Modal>}</div>;
 }

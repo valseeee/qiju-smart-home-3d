@@ -103,7 +103,7 @@ async def handle_problem(request, exc):
 async def payload(request: Request):
     if request.headers.get('content-type', '').split(';')[0] != 'application/json':
         raise Problem('请提交 JSON 数据。', 415)
-    limit = LIMIT if '/backups/' in request.url.path else 262144
+    limit = LIMIT if '/backups/' in request.url.path or request.url.path=='/api/items/import' else 262144
     raw = bytearray()
     async for chunk in request.stream():
         if len(raw) + len(chunk) > limit:

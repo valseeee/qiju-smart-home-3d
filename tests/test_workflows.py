@@ -117,6 +117,46 @@ class Workflows(unittest.TestCase):
             self.home.language({**stale,'requestId':'followup'},True)
         self.assertEqual(exc.exception.status,409)
 
+    def test_inventory_roundtrip_skips_existing_and_restores_missing_ids(self):
+        rows=self.home.snapshot()['items']
+        before=len(rows)
+        self.home.command('light',{'key':'brightness','value':43,'requestId':'after-export'})
+        history=self.home.history('light')
+        self.home.remove('item','window-living')
+        result=self.home.import_items({'items':rows})
+        self.assertEqual(result,{'count':1,'skipped':before-1})
+        self.assertEqual(self.item('window-living')['wallId'],'w1')
+        self.assertEqual(self.item('light')['state']['brightness'],43)
+        self.assertEqual(self.home.history('light'),history)
+        self.assertEqual(self.home.import_items({'items':rows}),{'count':0,'skipped':before})
+        robot=next(i for i in rows if i['id']=='cleaner')
+        robot['dock']=[robot['x'],robot['y']]
+        robot['x']+=.25
+        self.home.remove('item','cleaner')
+        self.assertEqual(self.home.import_items({'items':[robot]})['count'],1)
+        self.assertEqual(self.item('cleaner')['dock'],robot['dock'])
+        with self.assertRaises(Problem):
+            self.home.cleaning.control('recharge',{'robotId':'cleaner'})
+        new={'id':'new-seat','typeId':'diningChair','roomId':'living','name':'椅子','x':2,'y':3}
+        for bad in [new,{**new,'id':'light'},{**new,'id':'wrong-room','x':11,'y':7},{**new,'id':'chair-with-dock','dock':[1,2]}]:
+            with self.assertRaises(Problem):
+                self.home.import_items({'items':[new,bad]})
+            self.assertEqual(len(self.home.snapshot()['items']),before)
+        without_id={k:v for k,v in new.items() if k!='id'}
+        self.assertEqual(self.home.import_items({'items':[without_id]})['count'],1)
+
+    def test_room_coordinates_and_legacy_backup_preview(self):
+        with self.assertRaises(Problem):
+            self.home.save_item({'x':10,'y':6,'roomId':'living'},'light')
+        self.assertEqual(self.item('light')['roomId'],'living')
+        backup=self.home.backup.export()
+        light=next(i for i in backup['items'] if i['id']=='light')
+        light.update(x=10,y=6)
+        preview=self.home.backup.preview(backup)
+        self.assertEqual(preview['roomCorrections'],[{'name':light['name'],'room':'书房'}])
+        self.home.backup.restore({'backup':backup,'previewToken':preview['previewToken']})
+        self.assertEqual(self.item('light')['roomId'],'study')
+
     def test_room_rename_keeps_scene_targets_and_rejects_orphaned_items(self):
         self.home.room({'name':'起居室'},'living')
         plan=self.home.scene_preview('home')

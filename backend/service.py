@@ -3,7 +3,7 @@ import time
 import uuid
 import threading
 from .assistant import Assistant
-from .backup import Backup
+from .backup import Backup, ID_PATTERN, LIMITS, validate_dock
 from .cleaning import Cleaning
 from .route import contains, fingerprint
 from .control import Control, Problem, number, text
@@ -69,13 +69,13 @@ class Home:
                         cleaning=self.cleaning.public(db),preferences=self.assistant.profile(db),
                         backupStatus=self.backup.status(db))
 
-    def build_item(self,db,payload,previous=None,ident=None,room_ids=None,walls=None,peers=None):
+    def build_item(self,db,payload,previous=None,ident=None,rooms=None,walls=None,peers=None,reconcile_room=False):
         previous=previous or {}
         values={**previous,**payload}
         type_id=text(values.get('typeId'),'家具类型')
         room_id=text(values.get('roomId'),'房间编号')
-        room_exists=room_id in room_ids if room_ids is not None else self.store.get(db,'room',room_id)
-        if type_id not in self.types or not room_exists:
+        room=rooms.get(room_id) if rooms is not None else self.store.get(db,'room',room_id)
+        if type_id not in self.types or not room:
             raise Problem('请选择已存在的类型与房间。')
         if previous and previous['typeId']!=type_id:
             raise Problem('已布放物品的类型固定，可创建新物品。')
@@ -100,6 +100,14 @@ class Home:
             neighbors=self.store.all(db,'item') if peers is None else peers
             preferred=payload.get('wallId') or (previous.get('wallId') if 'x' not in payload and 'y' not in payload else None)
             item=attach(item,template,candidates,neighbors,self.types,preferred)
+        if not contains(room,(item['x'],item['y'])):
+            # Existing households may contain an old assignment. Metadata-only edits keep it intact.
+            if previous and all(item[k]==previous[k] for k in ('x','y','roomId')):
+                return item
+            matches=[r for r in rooms.values() if contains(r,(item['x'],item['y']))] if reconcile_room else []
+            if len(matches)!=1:
+                raise Problem(f'「{item["name"]}」的中心坐标不在「{room["name"]}」内，请调整坐标或所属房间。')
+            item['roomId']=matches[0]['id']
         return item
 
     def save_item(self,payload,ident=None):
@@ -124,29 +132,47 @@ class Home:
 
     def import_items(self,payload):
         rows=payload.get('items')
-        if not isinstance(rows,list) or not 1<=len(rows)<=200 or not all(isinstance(r,dict) for r in rows):
-            raise Problem('导入文件须包含 1–200 条物品记录。')
+        if not isinstance(rows,list) or len(rows)>LIMITS['items'] or not all(isinstance(r,dict) for r in rows):
+            raise Problem(f'导入文件须包含物品数组，最多 {LIMITS["items"]} 件。')
         s=self.store
         with s.transaction(write=True) as db:
+            existing={i['id']:i for i in s.all(db,'item')}
+            rooms={r['id']:r for r in s.all(db,'room')}
+            peers=list(existing.values())
+            walls=s.all(db,'wall')
             validated=[]
-            peers=self.store.all(db,'item')
+            seen=set()
+            skipped=0
             for index,row in enumerate(rows,1):
                 try:
-                    item=self.build_item(db,row,peers=peers+validated)
+                    ident=row.get('id')
+                    if 'id' in row:
+                        if not isinstance(ident,str) or not ID_PATTERN.fullmatch(ident) or ident in seen:
+                            raise Problem('物品编号无效或在文件中重复。')
+                        seen.add(ident)
+                        if ident in existing:
+                            if row.get('typeId')!=existing[ident]['typeId']:
+                                raise Problem('此编号已属于另一种物品。')
+                            skipped+=1
+                            continue
+                    item=self.build_item(db,row,ident=ident,rooms=rooms,walls=walls,peers=peers)
                     state=row.get('state',{})
                     if not isinstance(state,dict):
                         raise Problem('状态须为对象。')
                     for key,value in state.items():
                         self.control.validate(item['typeId'],key,value,write=False)
                     item['state'].update(state)
+                    if 'dock' in row:
+                        item['dock']=validate_dock(row['dock'],self.types[item['typeId']])
                     validated.append(item)
+                    peers.append(item)
                 except Problem as exc:
                     raise Problem(f'第 {index} 条记录：{exc}') from exc
             for item in validated:
                 s.put(db,'item',item)
                 if item['state']:
                     s.add_log(db,item)
-        return {'count':len(validated)}
+        return {'count':len(validated),'skipped':skipped}
 
     def build_room(self,p,ident=None):
         x,y=number(p.get('x'),0,12,'房间横坐标'),number(p.get('y'),0,8,'房间纵坐标')

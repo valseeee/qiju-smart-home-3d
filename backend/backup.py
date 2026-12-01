@@ -13,6 +13,11 @@ ID_PATTERN=re.compile(r'[A-Za-z0-9_-]{1,56}')
 COLOR_PATTERN=re.compile(r'#[A-Fa-f0-9]{6}')
 ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT')
 
+def validate_dock(dock,template):
+    if not template.get('mobile') or not isinstance(dock,list) or len(dock)!=2:
+        raise Problem('充电座坐标无效。')
+    return [number(dock[0],0,12,'充电座横坐标'),number(dock[1],0,8,'充电座纵坐标')]
+
 class Backup:
     def __init__(self, home):
         self.home=home
@@ -64,11 +69,11 @@ class Backup:
             rooms.append({**room,'color':color})
         if len({r['name'] for r in rooms})!=len(rooms):
             raise Problem('备份中有重复的房间名称。')
-        room_ids={r['id'] for r in rooms}
+        by_room={r['id']:r for r in rooms}
         walls=[h.build_wall(row,row['id']) for row in rows['walls']]
         items=[]
         for row in rows['items']:
-            item=h.build_item(db,row,ident=row['id'],room_ids=room_ids,walls=walls,peers=items)
+            item=h.build_item(db,row,ident=row['id'],rooms=by_room,walls=walls,peers=items,reconcile_room=True)
             state=row.get('state')
             if not isinstance(state,dict):
                 raise Problem(f'{item["name"]} 的设备状态无效。')
@@ -77,10 +82,7 @@ class Backup:
             item['state'].update(state)
             item['updatedAt']=number(row.get('updatedAt',0),0,time.time()+300,'状态时间')
             if 'dock' in row:
-                dock=row['dock']
-                if not h.types[item['typeId']].get('mobile') or not isinstance(dock,list) or len(dock)!=2:
-                    raise Problem('充电座坐标无效。')
-                item['dock']=[number(dock[0],0,12,'充电座横坐标'),number(dock[1],0,8,'充电座纵坐标')]
+                item['dock']=validate_dock(row['dock'],h.types[item['typeId']])
             items.append(item)
         scenes=[h.build_scene(row['id'],row,text(row.get('icon','◈'),'场景图标',8)) for row in rows['scenes']]
         raw_env=payload.get('env')
@@ -88,7 +90,7 @@ class Backup:
             raise Problem('备份环境数据无效。')
         env=h.build_environment(raw_env)
         env['updatedAt']=number(raw_env.get('updatedAt',0),0,time.time()+300,'环境采样时间')
-        preferences=h.assistant.normalize_profile(payload.get('preferences',{}),room_ids)
+        preferences=h.assistant.normalize_profile(payload.get('preferences',{}),by_room.keys())
         return {'rooms':rooms,'walls':walls,'items':items,'scenes':scenes,'env':env,'preferences':preferences}
 
     def staged(self,db,payload):
@@ -107,8 +109,11 @@ class Backup:
         with self.store.transaction() as db:
             candidate=self.checkpoint(db) if undo else payload
             new,current,token=self.staged(db,candidate)
+            room_names={r['id']:r['name'] for r in new['rooms']}
+            corrections=[{'name':after['name'],'room':room_names[after['roomId']]}
+                         for before,after in zip(candidate['items'],new['items']) if before['roomId']!=after['roomId']]
         return {'previewToken':token,'incoming':{key:len(new[key]) for key in LIMITS},
-                'current':{key:len(current[key]) for key in LIMITS}}
+                'current':{key:len(current[key]) for key in LIMITS},'roomCorrections':corrections}
 
     def restore(self,payload,undo=False):
         s=self.store
@@ -135,10 +140,11 @@ class Backup:
                 s.put(db,'setting',{'id':'scene:'+scene['id'],'scene':scene})
             s.put(db,'setting',new['env'])
             s.put(db,'setting',new['preferences'])
+            now=time.time()
             for item in new['items']:
                 if item['state']:
-                    s.add_log(db,item)
-            now=time.time()
+                    # Preserve the device's sample time, and record when its state was restored.
+                    s.add_log(db,{**item,'updatedAt':now})
             s.put(db,'backup',{'id':'undo','model':current})
             s.put(db,'backup',{'id':'meta','savedAt':now,'rooms':len(current['rooms']),'items':len(current['items'])})
         return {'ok':True}
