@@ -1,21 +1,38 @@
 import copy
+import json
+import sqlite3
 import tempfile
+from pathlib import Path
+from uuid import uuid4
+import psycopg
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 import time
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from backend.settings import database_url
 
 from backend.control import Problem
 from backend.service import Home
+from backend.migrate_sqlite import migrate
 from backend.storage import Store
 
 
 class Workflows(unittest.TestCase):
+    def fresh_store(self):
+        dsn = database_url()
+        schema = 'test_' + uuid4().hex
+        with psycopg.connect(dsn) as db:
+            db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
+        def cleanup():
+            with psycopg.connect(dsn) as db:
+                db.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
+        self.addCleanup(cleanup)
+        return Store(make_conninfo(dsn, options='-c search_path=' + schema))
+
     def setUp(self):
-        temp=tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.store=Store(Path(temp.name)/'test.sqlite3')
+        self.store=self.fresh_store()
         self.home=Home(self.store)
 
     def item(self,ident):
@@ -91,6 +108,48 @@ class Workflows(unittest.TestCase):
         with self.assertRaises(Problem):
             self.home.remove('room','living')
         self.assertEqual(self.home.snapshot()['rooms'][0]['width'],7.2)
+
+    def test_openings_follow_walls_and_restore_atomically(self):
+        window=self.item('window-living')
+        self.assertEqual(window['wallId'],'w1')
+        backup=self.home.backup.export()
+        self.home.wall({'x2':11.7,'y2':.15},'w1')
+        moved=self.item('window-living')
+        self.assertAlmostEqual(moved['x'],11.7*window['wallT'],places=5)
+        self.assertAlmostEqual(moved['y'],.15*window['wallT'],places=5)
+        with self.assertRaises(Problem):
+            self.home.remove('wall','w1')
+        with self.assertRaises(Problem):
+            self.home.save_item(dict(name='重叠窗',roomId='living',typeId='casement',x=moved['x'],y=moved['y']))
+        preview=self.home.backup.preview(backup)
+        self.home.backup.restore({'backup':backup,'previewToken':preview['previewToken']})
+        self.assertEqual(self.item('window-living')['wallId'],'w1')
+        self.assertAlmostEqual(self.item('window-living')['x'],window['x'])
+        from backend.openings import walkable_walls
+        snap=self.home.snapshot()
+        segments=walkable_walls(snap['walls'],snap['items'],self.home.types)
+        self.assertTrue(any(w['id']=='w11-0' for w in segments))
+        self.assertTrue(any(w['id']=='w1' for w in segments))
+
+    def test_legacy_sqlite_migration_preserves_layout_and_history(self):
+        target=self.fresh_store()
+        snap=self.home.snapshot()
+        item=next(i for i in snap['items'] if i['id']=='light')
+        with tempfile.TemporaryDirectory() as folder:
+            source=Path(folder)/'legacy.sqlite3'
+            with sqlite3.connect(source) as old:
+                for table, rows in [('item',[item]),('room',snap['rooms']),('setting',[snap['env']])]:
+                    old.execute(f'CREATE TABLE {table}(id text,body text)')
+                    old.executemany(f'INSERT INTO {table} VALUES(?,?)',[(r['id'],json.dumps(r)) for r in rows])
+                old.execute('CREATE TABLE state_log(id integer primary key,item_id text,body text)')
+                old.execute('INSERT INTO state_log(item_id,body) VALUES(?,?)',('light',json.dumps({'time':123,'state':{'brightness':47}})))
+            old.close()
+            migrate(source,target)
+            with self.assertRaises(ValueError):
+                migrate(source,target)
+            with target.transaction() as db:
+                self.assertEqual(target.get(db,'item','light'),item)
+                self.assertEqual(target.history(db,'light'),[{'time':123,'state':{'brightness':47}}])
 
     def test_habit_evidence_counts_distinct_days(self):
         now=datetime(2026,11,29,18,30,tzinfo=timezone.utc)

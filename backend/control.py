@@ -51,7 +51,7 @@ class Control:
             if protect_after is not None and manual_at>protect_after:
                 status,message,state='skipped','场景启动后已手动操作此设备，保留用户设置。',item['state']
             else:
-                status,message,state=device.execute(item['connection'],item['state'],key,value)
+                status,message,state=device.execute(item,key,value,request_id)
             now = time.time()
             result = {'id':request_id,'itemId':ident,'deviceName':item['name'],'key':key,
                       'value':value,'source':source,'status':status,'message':message,'time':now}

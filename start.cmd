@@ -1,16 +1,20 @@
 @echo off
+setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-set "PYTHONUTF8=1"
-set "PYTHONDONTWRITEBYTECODE=1"
-where python >nul 2>&1
-if errorlevel 1 goto via_launcher
-python -m backend.main --open %*
-goto check_exit
-:via_launcher
-py -3 -m backend.main --open %*
-:check_exit
-if errorlevel 1 (
-  echo Startup failed. Check Python 3.10+ and the port, then try again.
-  pause
+if not defined QIJU_PORT set "QIJU_PORT=8765"
+if /i "%~1"=="--blank" (
+  set "COMPOSE_PROJECT_NAME=qiju-blank"
+  set "QIJU_SEED=blank"
+  set "QIJU_PORT=8767"
 )
+docker compose up --build -d --wait
+if errorlevel 1 (
+  echo 启动失败。请查看上方的 Docker 提示。
+  pause
+  exit /b 1
+)
+echo 登录口令
+docker compose exec -T app python -c "from backend.settings import secret; print(secret('QIJU_PASSWORD'))"
+start "" "http://127.0.0.1:%QIJU_PORT%"
+pause

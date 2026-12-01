@@ -4,7 +4,10 @@ import threading
 import time
 from math import dist
 from uuid import uuid4
+
+import httpx
 from . import device
+from .openings import walkable_walls
 from .control import Problem, text
 from .route import DRAIN, Grid, contains, fingerprint
 
@@ -49,11 +52,13 @@ class Cleaning:
         rooms=s.all(db,'room')
         walls=s.all(db,'wall')
         obstacles=[]
-        for item in s.all(db,'item'):
+        items=s.all(db,'item')
+        for item in items:
             type_=self.home.types[item['typeId']]
-            if item['id']!=ident and (not type_['capabilities'] or type_.get('mobile')):
+            if (item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall')
+                    and (not type_['capabilities'] or type_.get('mobile'))):
                 obstacles.append([item['x'],item['y'],item['rotation'],type_['width'],type_['depth']])
-        return rooms,walls,obstacles
+        return rooms,walkable_walls(walls,items,self.home.types),obstacles
 
     def plan(self,db,payload):
         item=self.robot(db,payload.get('robotId'))
@@ -164,7 +169,13 @@ class Cleaning:
         next_index=min(task['index']+6,len(task['route'])-1)
         start=task['index']
         path=task['route'][start:next_index+1]
-        pose=device.move(item,path,DRAIN)
+        try:
+            pose=device.move(item,path,DRAIN)
+        except httpx.HTTPError:
+            self.stop(db,task,'blocked')
+            task['message']='模拟器没有确认移动，保留最后一次确认的位置。'
+            s.put(db,'cleaning',task)
+            return False
         room=next((r for r in reversed(geom[0]) if contains(r,(pose['x'],pose['y']))),None)
         if room:
             pose['roomId']=room['id']

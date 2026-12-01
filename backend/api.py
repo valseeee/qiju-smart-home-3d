@@ -1,217 +1,326 @@
-"""Local HTTP presentation boundary."""
+"""FastAPI's HTTP/WebSocket boundary. Domain actions run in its thread pool."""
+import asyncio
 import hmac
 import json
-import mimetypes
+import os
 import secrets
+import threading
 import time
-from http import HTTPStatus
-from http.cookies import SimpleCookie, CookieError
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
-from .backup import LIMIT as BACKUP_LIMIT
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from .backup import LIMIT
 from .control import Problem
-from .service import uid
-from .storage import ROOT
+from .service import Home, uid
+from .settings import database_url, secret
+from .storage import ROOT, Store
 
-STATIC={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/plan.js':'plan.js',
-        '/views.js':'views.js','/ui.js':'ui.js','/cleaning.js':'cleaning.js',
-        '/assistant.js':'assistant.js','/backup.js':'backup.js'}
-LIFETIME=43200
 
-class Server(ThreadingHTTPServer):
-    def __init__(self, port, home, password):
-        super().__init__(('127.0.0.1',port),Handler)
-        self.home=home
-        self.password=password.encode('utf-8')
-        self.sessions={}
-        self.bad_attempts=0
-        self.retry_at=0
+class Sessions:
+    def __init__(self, password):
+        self.password = password.encode()
+        self.sessions = {}
+        self.failures = 0
+        self.retry_at = 0
+        self.lock = threading.Lock()
 
-class Handler(BaseHTTPRequestHandler):
-    def response(self, status, body, content='application/json; charset=utf-8', headers=None):
-        if isinstance(body,(dict,list)):
-            body=json.dumps(body,ensure_ascii=False,allow_nan=False).encode()
-        self.send_response(status)
-        self.send_header('Content-Type',content)
-        self.send_header('Content-Length',str(len(body)))
-        self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Cache-Control','no-store')
-        self.send_header('Referrer-Policy','same-origin')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
-        for key,value in (headers or {}).items():
-            self.send_header(key,value)
-        self.end_headers()
-        self.wfile.write(body)
+    def login(self, supplied):
+        now = time.monotonic()
+        with self.lock:
+            if now < self.retry_at:
+                raise Problem('尝试次数过多，请稍后重试。', 429)
+            if not isinstance(supplied, str) or not hmac.compare_digest(supplied.encode(), self.password):
+                self.failures += 1
+                if self.failures >= 5:
+                    self.failures = 0
+                    self.retry_at = now + 15
+                raise Problem('口令错误，请查看启动窗口。', 401)
+            self.failures = 0
+            self.sessions = {key: expiry for key, expiry in self.sessions.items() if expiry > now}
+            token = secrets.token_urlsafe(32)
+            self.sessions[token] = now + 43200
+            return token
 
-    def body(self,limit=262144):
-        if self.headers.get_content_type()!='application/json':
-            raise Problem('请求须使用 JSON。',415)
-        try:
-            length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=limit:
-                raise Problem(f'请求体须为有效 JSON 且不超过 {limit//1024} KiB。',413)
-            data=json.loads(self.rfile.read(length),parse_constant=lambda _: None)
-        except (ValueError,UnicodeError) as exc:
-            raise Problem('请求 JSON 格式无效。') from exc
-        if not isinstance(data,dict):
-            raise Problem('请求数据须为 JSON 对象。')
-        return data
+    def valid(self, token):
+        with self.lock:
+            return self.sessions.get(token, 0) > time.monotonic()
 
-    def session(self):
-        try:
-            cookie=SimpleCookie(self.headers.get('Cookie',''))
-            return cookie['qiju'].value if 'qiju' in cookie else ''
-        except CookieError:
-            return ''
+    def logout(self, token):
+        with self.lock:
+            self.sessions.pop(token, None)
 
-    def stream(self,token):
-        store=self.server.home.store
-        self.send_response(HTTPStatus.OK)
-        self.send_header('Content-Type','text/event-stream; charset=utf-8')
-        self.send_header('Cache-Control','no-cache')
-        self.end_headers()
-        revision=-1
-        end=time.monotonic()+60
-        while time.monotonic()<end and self.server.sessions.get(token,0)>time.time():
-            next_revision=store.wait(revision,12)
-            frame=f'data: {next_revision}\n\n' if next_revision!=revision else ': keepalive\n\n'
-            revision=next_revision
-            self.wfile.write(frame.encode())
-            self.wfile.flush()
 
-    def dispatch(self):
-        server=self.server
-        home=server.home
-        path=urlsplit(self.path).path.rstrip('/') or '/'
-        verb=self.command
-        port=server.server_port
-        allowed={f'127.0.0.1:{port}',f'localhost:{port}'}
-        host=self.headers.get('Host')
-        if host not in allowed:
-            raise Problem('请通过 127.0.0.1 或 localhost 访问。',403)
-        origin=self.headers.get('Origin')
-        if origin and origin!=f'http://{host}':
-            raise Problem('此操作需在本地控制台发起。',403)
-        if verb=='GET' and path in STATIC:
-            file=ROOT/'frontend'/STATIC[path]
-            mime=mimetypes.guess_type(file.name)[0] or 'text/plain'
-            self.response(200,file.read_bytes(),mime+'; charset=utf-8')
-            return
-        if verb=='POST' and path=='/api/login':
-            values=self.body()
-            supplied=values.get('password')
-            if not isinstance(supplied,str) or len(supplied)>300:
-                raise Problem('请输入启动窗口显示的口令。',401)
-            now=time.time()
-            with home.lock:
-                if server.retry_at>now:
-                    raise Problem('尝试次数过多，请等待 15 秒再试。',429)
-                if not hmac.compare_digest(supplied.encode(),server.password):
-                    server.bad_attempts+=1
-                    if server.bad_attempts>=5:
-                        server.bad_attempts=0
-                        server.retry_at=now+15
-                    raise Problem('口令错误，请查看启动窗口。',401)
-                server.bad_attempts=0
-                server.sessions={k:v for k,v in server.sessions.items() if v>now}
-                token=secrets.token_urlsafe(32)
-                server.sessions[token]=now+LIFETIME
-            self.response(200,{'ok':True},headers={'Set-Cookie':f'qiju={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={LIFETIME}'})
-            return
-        token=self.session()
-        if server.sessions.get(token,0)<=time.time():
-            raise Problem('请先登录。',401)
-        if verb=='POST' and path=='/api/logout':
-            server.sessions.pop(token,None)
-            self.response(200,{'ok':True},headers={'Set-Cookie':'qiju=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'})
-            return
-        if verb=='GET' and path=='/api/events':
-            return self.stream(token)
-        if verb=='GET' and path=='/api/home':
-            return self.response(200,home.snapshot())
-        parts=path.strip('/').split('/')
-        if len(parts)<2 or parts[0]!='api':
-            raise Problem('接口不存在。',404)
-        group=parts[1]
-        ident=parts[2] if len(parts)>=3 else None
-        sub=parts[3] if len(parts)==4 else None
-        if len(parts)>4:
-            raise Problem('接口不存在。',404)
-        result=None
-        if (verb,group,ident)==('POST','rooms',None):
-            result=home.room(self.body())
-        elif ident and not sub and (verb,group)==('PATCH','rooms'):
-            result=home.room(self.body(),ident)
-        elif (verb,group,ident)==('POST','walls',None):
-            result=home.wall(self.body())
-        elif (verb,group,ident)==('POST','items','import') and not sub:
-            result=home.import_items(self.body())
-        elif (verb,group,ident)==('POST','items',None):
-            result=home.save_item(self.body())
-        elif ident and not sub and (verb,group)==('PATCH','items'):
-            result=home.save_item(self.body(),ident)
-        elif ident and not sub and verb=='DELETE' and group in ('items','walls','rooms'):
-            result=home.remove(group[:-1],ident)
-        elif ident and (verb,group,sub)==('POST','items','commands'):
-            result=home.command(ident,self.body())
-        elif ident and (verb,group,sub)==('GET','items','history'):
-            result=home.history(ident)
-        elif ident and (verb,group,sub)==('GET','scenes','preview'):
-            result=home.scene_preview(ident)
-        elif ident and (verb,group,sub)==('POST','scenes','runs'):
-            payload=self.body() if self.headers.get('Content-Length') not in (None,'0') else {}
-            result=home.start_scene(ident,payload.get('previewToken'))
-        elif ident and not sub and (verb,group)==('PUT','scenes'):
-            result=home.scene_config(ident,self.body())
-        elif (verb,group,ident)==('POST','scenes',None):
-            result=home.scene_config(uid(),self.body())
-        elif (verb,group,ident)==('PUT','environment',None):
-            result=home.environment(self.body())
-        elif verb=='POST' and group=='cleaning' and not sub:
-            if ident=='preview':
-                result=home.cleaning.preview(self.body())
-            elif ident=='start':
-                result=home.cleaning.start(self.body())
-            elif ident in ('pause','resume','return','recharge','stop'):
-                result=home.cleaning.control(ident,self.body())
-        elif verb=='POST' and group=='scene-runs' and ident and sub=='cancel':
-            result=home.cancel_scene(ident)
-        elif not sub and group=='assistant':
-            if verb=='PUT' and ident=='preferences':
-                result=home.assistant.save_profile(self.body())
-            elif verb=='POST' and ident=='suggestions':
-                result=home.assistant.suggestions(self.body())
-        elif not sub and group=='backups':
-            if verb=='GET' and ident=='export':
-                result=home.backup.export()
-            elif verb=='POST' and ident=='preview':
-                result=home.backup.preview(self.body(BACKUP_LIMIT))
-            elif verb=='POST' and ident=='restore':
-                result=home.backup.restore(self.body(BACKUP_LIMIT))
-            elif verb=='POST' and ident=='undo-preview':
-                result=home.backup.preview(undo=True)
-            elif verb=='POST' and ident=='undo':
-                result=home.backup.restore(self.body(),undo=True)
-        elif verb=='POST' and group=='language' and ident in ('preview','execute') and not sub:
-            result=home.language(self.body(),ident=='execute')
-        if result is None:
-            raise Problem('接口不存在。',404)
-        self.response(200,result)
+@asynccontextmanager
+async def lifespan(app):
+    loop = asyncio.get_running_loop()
+    app.state.listeners = set()
+    def announce():
+        for listener in app.state.listeners:
+            listener.set()
+    store = Store(database_url(), lambda: loop.call_soon_threadsafe(announce))
+    app.state.home = Home(store, blank=os.getenv('QIJU_SEED') == 'blank')
+    password = secret('QIJU_PASSWORD')
+    if not password:
+        password = secrets.token_urlsafe(12)
+        print('栖居本次登录口令  ' + password, flush=True)
+    app.state.sessions = Sessions(password)
+    yield
 
-    def handle_request(self):
-        try:
-            self.dispatch()
-        except Problem as exc:
-            self.response(exc.status,{'message':str(exc)})
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            return
-        except Exception:
-            import traceback
-            traceback.print_exc()
-            self.response(500,{'message':'服务暂时无法完成操作。请刷新状态后重试。'})
 
-    do_GET=do_POST=do_PUT=do_PATCH=do_DELETE=handle_request
+app = FastAPI(title='栖居智能家居', version='1.0.0', lifespan=lifespan,
+              docs_url=None, redoc_url=None)
 
-    def log_request(self, code='-', size='-'):
-        if str(code).startswith('5'):
-            super().log_request(code,size)
+
+def same_origin(connection):
+    origin = connection.headers.get('origin')
+    return not origin or origin in ('http://' + connection.headers.get('host', ''),
+                                    'https://' + connection.headers.get('host', ''))
+
+
+@app.middleware('http')
+async def protect(request: Request, call_next):
+    if not same_origin(request) or request.url.hostname not in ('localhost', '127.0.0.1', '::1'):
+        return JSONResponse({'message': '请从本地工作台访问。'}, status_code=403)
+    response = await call_next(request)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'same-origin'
+    response.headers['X-Frame-Options'] = 'DENY'
+    if request.url.path.startswith('/api'):
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.exception_handler(Problem)
+async def handle_problem(request, exc):
+    return JSONResponse({'message': str(exc)}, status_code=exc.status)
+
+
+async def payload(request: Request):
+    if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+        raise Problem('请提交 JSON 数据。', 415)
+    limit = LIMIT if '/backups/' in request.url.path else 262144
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > limit:
+            raise Problem('提交的数据过大。', 413)
+        raw.extend(chunk)
+    try:
+        data = json.loads(raw, parse_constant=lambda value: None)
+    except (ValueError, UnicodeDecodeError):
+        raise Problem('JSON 格式无效。')
+    if not isinstance(data, dict):
+        raise Problem('请求正文须为 JSON 对象。')
+    return data
+
+
+Data = Annotated[dict, Depends(payload)]
+
+
+def require_session(request: Request):
+    if not request.app.state.sessions.valid(request.cookies.get('qiju')):
+        raise Problem('请先登录。', 401)
+
+
+def get_home(request: Request):
+    return request.app.state.home
+
+
+House = Annotated[Home, Depends(get_home)]
+api = APIRouter(prefix='/api', dependencies=[Depends(require_session)])
+
+
+@app.get('/api/health')
+def health():
+    return {'status': 'ok'}
+
+
+@app.get('/api/session')
+def session_status(request: Request):
+    return {'authenticated': request.app.state.sessions.valid(request.cookies.get('qiju'))}
+
+
+@app.post('/api/login')
+def login(request: Request, response: Response, p: Data):
+    token = request.app.state.sessions.login(p.get('password'))
+    response.set_cookie('qiju', token, httponly=True, samesite='strict', max_age=43200)
+    return {'ok': True}
+
+
+@api.post('/logout')
+async def logout(request: Request, response: Response):
+    request.app.state.sessions.logout(request.cookies.get('qiju'))
+    response.delete_cookie('qiju', httponly=True, samesite='strict')
+    for listener in request.app.state.listeners:
+        listener.set()
+    return {'ok': True}
+
+
+@api.get('/home')
+def snapshot(h: House):
+    return h.snapshot()
+
+
+@api.post('/rooms')
+def new_room(h: House, p: Data):
+    return h.room(p)
+
+
+@api.patch('/rooms/{ident}')
+def edit_room(ident: str, h: House, p: Data):
+    return h.room(p, ident)
+
+
+@api.post('/walls')
+def new_wall(h: House, p: Data):
+    return h.wall(p)
+
+
+@api.patch('/walls/{ident}')
+def edit_wall(ident: str, h: House, p: Data):
+    return h.wall(p, ident)
+
+
+@api.post('/items/import')
+def import_items(h: House, p: Data):
+    return h.import_items(p)
+
+
+@api.post('/items')
+def new_item(h: House, p: Data):
+    return h.save_item(p)
+
+
+@api.patch('/items/{ident}')
+def edit_item(ident: str, h: House, p: Data):
+    return h.save_item(p, ident)
+
+
+@api.post('/items/{ident}/commands')
+def command(ident: str, h: House, p: Data):
+    return h.command(ident, p)
+
+
+@api.get('/items/{ident}/history')
+def history(ident: str, h: House):
+    return h.history(ident)
+
+
+@api.delete('/{group}/{ident}')
+def remove(group: Literal['rooms','walls','items'], ident: str, h: House):
+    return h.remove(group[:-1], ident)
+
+
+@api.get('/scenes/{ident}/preview')
+def scene_preview(ident: str, h: House):
+    return h.scene_preview(ident)
+
+
+@api.post('/scenes/{ident}/runs')
+def run_scene(ident: str, h: House, p: Data):
+    return h.start_scene(ident, p.get('previewToken'))
+
+
+@api.post('/scene-runs/{ident}/cancel')
+def cancel_scene(ident: str, h: House):
+    return h.cancel_scene(ident)
+
+
+@api.post('/scenes')
+def new_scene(h: House, p: Data):
+    return h.scene_config(uid(), p)
+
+
+@api.put('/scenes/{ident}')
+def edit_scene(ident: str, h: House, p: Data):
+    return h.scene_config(ident, p)
+
+
+@api.put('/environment')
+def environment(h: House, p: Data):
+    return h.environment(p)
+
+
+@api.post('/cleaning/{action}')
+def cleaning(action: Literal['preview','start','pause','resume','return','recharge','stop'], h: House, p: Data):
+    if action == 'preview':
+        return h.cleaning.preview(p)
+    if action == 'start':
+        return h.cleaning.start(p)
+    return h.cleaning.control(action, p)
+
+
+@api.put('/assistant/preferences')
+def preferences(h: House, p: Data):
+    return h.assistant.save_profile(p)
+
+
+@api.post('/assistant/suggestions')
+def suggestions(h: House, p: Data):
+    return h.assistant.suggestions(p)
+
+
+@api.post('/language/{action}')
+def language(action: Literal['preview','execute'], h: House, p: Data):
+    return h.language(p, action == 'execute')
+
+
+@api.get('/backups/export')
+def export_backup(h: House):
+    return h.backup.export()
+
+
+@api.post('/backups/preview')
+def backup_preview(h: House, p: Data):
+    return h.backup.preview(p)
+
+
+@api.post('/backups/undo-preview')
+def undo_preview(h: House):
+    return h.backup.preview(undo=True)
+
+
+@api.post('/backups/{action}')
+def restore(action: Literal['restore','undo'], h: House, p: Data):
+    return h.backup.restore(p, undo=action == 'undo')
+
+
+@app.websocket('/ws/state')
+async def state(ws: WebSocket):
+    app_state = ws.app.state
+    token = ws.cookies.get('qiju')
+    if (not same_origin(ws) or ws.url.hostname not in ('localhost','127.0.0.1','::1')
+            or not app_state.sessions.valid(token)):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    changed = asyncio.Event()
+    app_state.listeners.add(changed)
+    changed.set()
+    try:
+        while app_state.sessions.valid(token):
+            # Set during a snapshot read means another committed snapshot will be sent.
+            try:
+                await asyncio.wait_for(changed.wait(), timeout=12)
+            except asyncio.TimeoutError:
+                await ws.send_json({'type': 'ping'})
+                continue
+            changed.clear()
+            home = await run_in_threadpool(app_state.home.snapshot)
+            if app_state.sessions.valid(token):
+                await ws.send_json({'type': 'state', 'home': home})
+        await ws.close(code=1008)
+    except (WebSocketDisconnect, OSError):
+        pass
+    finally:
+        app_state.listeners.discard(changed)
+
+
+app.include_router(api)
+dist = ROOT / 'frontend' / 'dist'
+if dist.is_dir():
+    app.mount('/', StaticFiles(directory=dist, html=True), name='workbench')

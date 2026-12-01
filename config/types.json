@@ -32,7 +32,11 @@
         "max": 6500,
         "unit": "K"
       }
-    ]
+    ],
+    "model": {
+      "asset": "lampRoundFloor",
+      "height": 1.45
+    }
   },
   {
     "id": "ac",
@@ -90,7 +94,10 @@
           "高"
         ]
       }
-    ]
+    ],
+    "model": {
+      "device": "ac"
+    }
   },
   {
     "id": "curtain",
@@ -110,7 +117,10 @@
         "max": 100,
         "unit": "%"
       }
-    ]
+    ],
+    "model": {
+      "device": "curtain"
+    }
   },
   {
     "id": "dehumidifier",
@@ -127,7 +137,10 @@
         "kind": "boolean",
         "initial": false
       }
-    ]
+    ],
+    "model": {
+      "device": "dehumidifier"
+    }
   },
   {
     "id": "socket",
@@ -144,7 +157,10 @@
         "kind": "boolean",
         "initial": false
       }
-    ]
+    ],
+    "model": {
+      "device": "socket"
+    }
   },
   {
     "id": "sofa",
@@ -154,7 +170,11 @@
     "color": "#d7e0d3",
     "width": 2.8,
     "depth": 1.05,
-    "capabilities": []
+    "capabilities": [],
+    "model": {
+      "asset": "loungeSofa",
+      "height": 0.88
+    }
   },
   {
     "id": "table",
@@ -164,7 +184,12 @@
     "color": "#dfc5a5",
     "width": 1.65,
     "depth": 0.95,
-    "capabilities": []
+    "capabilities": [],
+    "model": {
+      "asset": "table",
+      "height": 0.75,
+      "support": true
+    }
   },
   {
     "id": "bed",
@@ -174,7 +199,11 @@
     "color": "#d6d8ea",
     "width": 1.75,
     "depth": 2.15,
-    "capabilities": []
+    "capabilities": [],
+    "model": {
+      "asset": "bedDouble",
+      "height": 0.73
+    }
   },
   {
     "id": "desk",
@@ -184,7 +213,12 @@
     "color": "#d7b698",
     "width": 1.65,
     "depth": 0.65,
-    "capabilities": []
+    "capabilities": [],
+    "model": {
+      "asset": "desk",
+      "height": 0.76,
+      "support": true
+    }
   },
   {
     "id": "cabinet",
@@ -194,7 +228,12 @@
     "color": "#ccc7bb",
     "width": 1.36,
     "depth": 0.48,
-    "capabilities": []
+    "capabilities": [],
+    "model": {
+      "asset": "cabinetBedDrawer",
+      "height": 0.86,
+      "support": true
+    }
   },
   {
     "id": "robot",
@@ -216,6 +255,804 @@
         "unit": "%",
         "readOnly": true
       }
-    ]
+    ],
+    "model": {
+      "device": "robot"
+    }
+  },
+  {
+    "id": "armchair",
+    "name": "布艺单椅",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.92,
+    "depth": 0.92,
+    "capabilities": [],
+    "model": {
+      "asset": "loungeChair",
+      "height": 0.9
+    }
+  },
+  {
+    "id": "recliner",
+    "name": "休闲躺椅",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.83,
+    "depth": 1.05,
+    "capabilities": [],
+    "model": {
+      "asset": "loungeChairRelax",
+      "height": 0.9
+    }
+  },
+  {
+    "id": "cornerSofa",
+    "name": "转角沙发",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 2.4,
+    "depth": 1.75,
+    "capabilities": [],
+    "model": {
+      "asset": "loungeSofaCorner",
+      "height": 0.9
+    }
+  },
+  {
+    "id": "ottoman",
+    "name": "沙发脚凳",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.72,
+    "depth": 0.62,
+    "capabilities": [],
+    "model": {
+      "asset": "loungeSofaOttoman",
+      "height": 0.39
+    }
+  },
+  {
+    "id": "coffee",
+    "name": "木质茶几",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.2,
+    "depth": 0.62,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCoffee",
+      "height": 0.42,
+      "support": true
+    }
+  },
+  {
+    "id": "glassCoffee",
+    "name": "玻璃茶几",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.12,
+    "depth": 0.6,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCoffeeGlass",
+      "height": 0.42,
+      "support": true
+    }
+  },
+  {
+    "id": "tvstand",
+    "name": "电视柜",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.75,
+    "depth": 0.42,
+    "capabilities": [],
+    "model": {
+      "asset": "cabinetTelevisionDoors",
+      "height": 0.52,
+      "support": true
+    }
+  },
+  {
+    "id": "tv",
+    "name": "平板电视",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.24,
+    "depth": 0.24,
+    "capabilities": [],
+    "model": {
+      "asset": "televisionModern",
+      "height": 0.78,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "speaker",
+    "name": "落地音箱",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.33,
+    "depth": 0.31,
+    "capabilities": [],
+    "model": {
+      "asset": "speaker",
+      "height": 0.8
+    }
+  },
+  {
+    "id": "houseplant",
+    "name": "落地绿植",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.64,
+    "depth": 0.64,
+    "capabilities": [],
+    "model": {
+      "asset": "pottedPlant",
+      "height": 1.15
+    }
+  },
+  {
+    "id": "fern",
+    "name": "桌面蕨植",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.3,
+    "depth": 0.32,
+    "capabilities": [],
+    "model": {
+      "asset": "plantSmall1",
+      "height": 0.36,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "succulent",
+    "name": "盆栽多肉",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.24,
+    "depth": 0.24,
+    "capabilities": [],
+    "model": {
+      "asset": "plantSmall2",
+      "height": 0.31,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "rug",
+    "name": "方形地毯",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 2.6,
+    "depth": 1.65,
+    "capabilities": [],
+    "model": {
+      "asset": "rugRectangle",
+      "height": 0.025,
+      "layer": "floor"
+    }
+  },
+  {
+    "id": "roundRug",
+    "name": "圆形地毯",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.45,
+    "depth": 1.45,
+    "capabilities": [],
+    "model": {
+      "asset": "rugRound",
+      "height": 0.025,
+      "layer": "floor"
+    }
+  },
+  {
+    "id": "bench",
+    "name": "软垫换鞋凳",
+    "category": "玄关",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.2,
+    "depth": 0.43,
+    "capabilities": [],
+    "model": {
+      "asset": "benchCushion",
+      "height": 0.49
+    }
+  },
+  {
+    "id": "coat",
+    "name": "立式衣帽架",
+    "category": "玄关",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.48,
+    "depth": 0.48,
+    "capabilities": [],
+    "model": {
+      "asset": "coatRackStanding",
+      "height": 1.65
+    }
+  },
+  {
+    "id": "shelf",
+    "name": "高书架",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.95,
+    "depth": 0.38,
+    "capabilities": [],
+    "model": {
+      "asset": "bookcaseOpen",
+      "height": 1.75
+    }
+  },
+  {
+    "id": "shelfLow",
+    "name": "矮书架",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.18,
+    "depth": 0.36,
+    "capabilities": [],
+    "model": {
+      "asset": "bookcaseOpenLow",
+      "height": 0.87,
+      "support": true
+    }
+  },
+  {
+    "id": "deskCorner",
+    "name": "转角书桌",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.55,
+    "depth": 1.22,
+    "capabilities": [],
+    "model": {
+      "asset": "deskCorner",
+      "height": 0.76,
+      "support": true
+    }
+  },
+  {
+    "id": "officeChair",
+    "name": "办公椅",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.57,
+    "depth": 0.59,
+    "capabilities": [],
+    "model": {
+      "asset": "chairDesk",
+      "height": 0.96
+    }
+  },
+  {
+    "id": "books",
+    "name": "书籍组合",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.34,
+    "depth": 0.27,
+    "capabilities": [],
+    "model": {
+      "asset": "books",
+      "height": 0.24,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "monitor",
+    "name": "显示器",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.57,
+    "depth": 0.19,
+    "capabilities": [],
+    "model": {
+      "asset": "computerScreen",
+      "height": 0.43,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "laptop",
+    "name": "笔记本电脑",
+    "category": "书房",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.35,
+    "depth": 0.25,
+    "capabilities": [],
+    "model": {
+      "asset": "laptop",
+      "height": 0.23,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "doubleCupboard",
+    "name": "双门柜",
+    "category": "卧室",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.3,
+    "depth": 0.48,
+    "capabilities": [],
+    "model": {
+      "asset": "bookcaseClosedDoors",
+      "height": 1.56
+    }
+  },
+  {
+    "id": "nightstand",
+    "name": "床头柜",
+    "category": "卧室",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.52,
+    "depth": 0.42,
+    "capabilities": [],
+    "model": {
+      "asset": "sideTableDrawers",
+      "height": 0.52,
+      "support": true
+    }
+  },
+  {
+    "id": "singleBed",
+    "name": "单人床",
+    "category": "卧室",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.08,
+    "depth": 2.05,
+    "capabilities": [],
+    "model": {
+      "asset": "bedSingle",
+      "height": 0.7
+    }
+  },
+  {
+    "id": "bunk",
+    "name": "双层床",
+    "category": "卧室",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.1,
+    "depth": 2.08,
+    "capabilities": [],
+    "model": {
+      "asset": "bedBunk",
+      "height": 1.62
+    }
+  },
+  {
+    "id": "diningChair",
+    "name": "软垫餐椅",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.46,
+    "depth": 0.48,
+    "capabilities": [],
+    "model": {
+      "asset": "chairCushion",
+      "height": 0.88
+    }
+  },
+  {
+    "id": "roundTable",
+    "name": "圆餐桌",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.15,
+    "depth": 1.15,
+    "capabilities": [],
+    "model": {
+      "asset": "tableRound",
+      "height": 0.76,
+      "support": true
+    }
+  },
+  {
+    "id": "stool",
+    "name": "高脚凳",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.4,
+    "depth": 0.4,
+    "capabilities": [],
+    "model": {
+      "asset": "stoolBar",
+      "height": 0.7
+    }
+  },
+  {
+    "id": "island",
+    "name": "厨房岛台",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.45,
+    "depth": 0.7,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenBar",
+      "height": 0.92,
+      "support": true
+    }
+  },
+  {
+    "id": "baseCab",
+    "name": "地柜",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.0,
+    "depth": 0.6,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinet",
+      "height": 0.9,
+      "support": true
+    }
+  },
+  {
+    "id": "sink",
+    "name": "洗涤台",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.84,
+    "depth": 0.62,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenSink",
+      "height": 0.97
+    }
+  },
+  {
+    "id": "fridge",
+    "name": "双门冰箱",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.82,
+    "depth": 0.68,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenFridge",
+      "height": 1.8
+    }
+  },
+  {
+    "id": "hob",
+    "name": "电磁灶台",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.69,
+    "depth": 0.61,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenStoveElectric",
+      "height": 0.92
+    }
+  },
+  {
+    "id": "blender",
+    "name": "搅拌机",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.24,
+    "depth": 0.25,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenBlender",
+      "height": 0.44,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "coffeeMaker",
+    "name": "咖啡机",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.31,
+    "depth": 0.33,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCoffeeMachine",
+      "height": 0.38,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "microwave",
+    "name": "微波炉",
+    "category": "餐厨",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.51,
+    "depth": 0.39,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenMicrowave",
+      "height": 0.32,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "washer",
+    "name": "滚筒洗衣机",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.64,
+    "depth": 0.64,
+    "capabilities": [],
+    "model": {
+      "asset": "washer",
+      "height": 0.87
+    }
+  },
+  {
+    "id": "dryer",
+    "name": "烘干机",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.64,
+    "depth": 0.64,
+    "capabilities": [],
+    "model": {
+      "asset": "dryer",
+      "height": 0.87
+    }
+  },
+  {
+    "id": "bath",
+    "name": "浴缸",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 1.65,
+    "depth": 0.78,
+    "capabilities": [],
+    "model": {
+      "asset": "bathtub",
+      "height": 0.58
+    }
+  },
+  {
+    "id": "shower",
+    "name": "淋浴间",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.92,
+    "depth": 0.92,
+    "capabilities": [],
+    "model": {
+      "asset": "shower",
+      "height": 1.95
+    }
+  },
+  {
+    "id": "washstand",
+    "name": "盥洗盆",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.76,
+    "depth": 0.52,
+    "capabilities": [],
+    "model": {
+      "asset": "bathroomSink",
+      "height": 0.88
+    }
+  },
+  {
+    "id": "toilet",
+    "name": "坐便器",
+    "category": "卫浴",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.46,
+    "depth": 0.67,
+    "capabilities": [],
+    "model": {
+      "asset": "toilet",
+      "height": 0.8
+    }
+  },
+  {
+    "id": "deskLamp",
+    "name": "圆形台灯",
+    "category": "照明",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.32,
+    "depth": 0.32,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "brightness",
+        "label": "亮度",
+        "kind": "number",
+        "initial": 70,
+        "min": 1,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "key": "color_temp",
+        "label": "色温",
+        "kind": "number",
+        "initial": 3500,
+        "min": 2200,
+        "max": 6500,
+        "unit": "K"
+      }
+    ],
+    "model": {
+      "asset": "lampRoundTable",
+      "height": 0.45,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "floorLamp",
+    "name": "方形落地灯",
+    "category": "照明",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.38,
+    "depth": 0.38,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "brightness",
+        "label": "亮度",
+        "kind": "number",
+        "initial": 70,
+        "min": 1,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "key": "color_temp",
+        "label": "色温",
+        "kind": "number",
+        "initial": 3500,
+        "min": 2200,
+        "max": 6500,
+        "unit": "K"
+      }
+    ],
+    "model": {
+      "asset": "lampSquareFloor",
+      "height": 1.6
+    }
+  },
+  {
+    "id": "sideTable",
+    "name": "边桌",
+    "category": "客厅",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.56,
+    "depth": 0.5,
+    "capabilities": [],
+    "model": {
+      "asset": "sideTable",
+      "height": 0.51,
+      "support": true
+    }
+  },
+  {
+    "id": "bin",
+    "name": "垃圾桶",
+    "category": "陈设",
+    "icon": "▧",
+    "color": "#96b1a4",
+    "width": 0.3,
+    "depth": 0.31,
+    "capabilities": [],
+    "model": {
+      "asset": "trashcan",
+      "height": 0.45
+    }
+  },
+  {
+    "id": "casement",
+    "name": "双扇窗",
+    "category": "门窗",
+    "icon": "▥",
+    "color": "#81b6bd",
+    "width": 1.65,
+    "depth": 0.14,
+    "capabilities": [],
+    "model": {
+      "device": "casement",
+      "height": 1.12,
+      "sill": 0.82,
+      "mount": "window",
+      "layer": "wall"
+    }
+  },
+  {
+    "id": "transom",
+    "name": "高侧窗",
+    "category": "门窗",
+    "icon": "▥",
+    "color": "#81b6bd",
+    "width": 1.3,
+    "depth": 0.14,
+    "capabilities": [],
+    "model": {
+      "device": "transom",
+      "height": 0.56,
+      "sill": 1.48,
+      "mount": "window",
+      "layer": "wall"
+    }
+  },
+  {
+    "id": "doorframe",
+    "name": "常开门框",
+    "category": "门窗",
+    "icon": "▥",
+    "color": "#81b6bd",
+    "width": 1.05,
+    "depth": 0.14,
+    "capabilities": [],
+    "model": {
+      "device": "doorframe",
+      "height": 2.06,
+      "sill": 0,
+      "mount": "door",
+      "layer": "wall"
+    }
   }
 ]

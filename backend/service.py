@@ -8,6 +8,7 @@ from .cleaning import Cleaning
 from .route import contains, fingerprint
 from .control import Control, Problem, number, text
 from .rules import plan_environment, plan_scene
+from .openings import attach
 from .storage import read_config
 
 def uid():
@@ -67,7 +68,7 @@ class Home:
                         cleaning=self.cleaning.public(db),preferences=self.assistant.profile(db),
                         backupStatus=self.backup.status(db))
 
-    def build_item(self,db,payload,previous=None,ident=None,room_ids=None):
+    def build_item(self,db,payload,previous=None,ident=None,room_ids=None,walls=None,peers=None):
         previous=previous or {}
         values={**previous,**payload}
         type_id=text(values.get('typeId'),'家具类型')
@@ -92,6 +93,12 @@ class Home:
                 item['lastManualAt']=previous['lastManualAt']
             if 'dock' in previous and (item['x'],item['y'])==(previous['x'],previous['y']):
                 item['dock']=previous['dock']
+        template=self.types[type_id]
+        if template.get('model',{}).get('mount'):
+            candidates=self.store.all(db,'wall') if walls is None else walls
+            neighbors=self.store.all(db,'item') if peers is None else peers
+            preferred=payload.get('wallId') or (previous.get('wallId') if 'x' not in payload and 'y' not in payload else None)
+            item=attach(item,template,candidates,neighbors,self.types,preferred)
         return item
 
     def save_item(self,payload,ident=None):
@@ -121,9 +128,10 @@ class Home:
         s=self.store
         with s.transaction(write=True) as db:
             validated=[]
+            peers=self.store.all(db,'item')
             for index,row in enumerate(rows,1):
                 try:
-                    item=self.build_item(db,row)
+                    item=self.build_item(db,row,peers=peers+validated)
                     state=row.get('state',{})
                     if not isinstance(state,dict):
                         raise Problem('状态须为对象。')
@@ -182,9 +190,27 @@ class Home:
             raise Problem('请选择两个不同的墙体端点。')
         return wall
 
-    def wall(self,p):
-        wall=self.build_wall(p)
+    def wall(self,p,ident=None):
         with self.store.transaction(write=True) as db:
+            prior=self.store.get(db,'wall',ident) if ident else None
+            if ident and not prior:
+                raise Problem('墙段已不存在。',404)
+            wall=self.build_wall({**(prior or {}),**p},ident)
+            if prior:
+                items=self.store.all(db,'item')
+                rooms=self.store.all(db,'room')
+                adjusted=[]
+                for child in (row for row in items if row.get('wallId')==ident):
+                    t=child['wallT']
+                    updated={**child,'x':wall['x1']+t*(wall['x2']-wall['x1']),'y':wall['y1']+t*(wall['y2']-wall['y1'])}
+                    updated=attach(updated,self.types[child['typeId']],[wall],adjusted,self.types,ident)
+                    allowed=[r for r in rooms if contains(r,(updated['x'],updated['y']))]
+                    if not allowed:
+                        raise Problem('移动后门窗位于房间之外，请调整墙端点。')
+                    if child['roomId'] not in (r['id'] for r in allowed):
+                        updated['roomId']=allowed[0]['id']
+                    self.store.put(db,'item',updated)
+                    adjusted.append(updated)
             self.store.put(db,'wall',wall)
         return wall
 
@@ -194,6 +220,8 @@ class Home:
                 raise Problem('所选对象已不存在。',404)
             if table=='item' and self.cleaning.is_reserved(db,ident):
                 raise Problem('请结束清扫任务后再移除机器人。',409)
+            if table=='wall' and any(i.get('wallId')==ident for i in self.store.all(db,'item')):
+                raise Problem('请先移走或删除附着在墙上的门窗。',409)
             if table=='room':
                 if any(item['roomId']==ident for item in self.store.all(db,'item')):
                     raise Problem('请先移动或移除房间内的物品，再移除此房间。',409)

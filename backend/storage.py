@@ -1,84 +1,77 @@
-"""SQLite repository and committed change notifications."""
+"""Transactional PostgreSQL repository for one household."""
 import json
-import sqlite3
-import threading
 from contextlib import contextmanager
 from pathlib import Path
 
+import psycopg
+from psycopg import sql
+from psycopg.types.json import Jsonb
+
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = {'room','wall','item','command','scene_run','setting','cleaning','backup'}
+TABLES = ('room', 'wall', 'item', 'command', 'scene_run', 'setting', 'cleaning', 'backup')
+
 
 def read_config(name):
     return json.loads((ROOT / 'config' / (name + '.json')).read_text(encoding='utf-8'))
 
+
+def query(table, statement):
+    if table not in TABLES:
+        raise ValueError('Unknown household table')
+    return sql.SQL(statement).format(sql.Identifier(table))
+
+
 class Store:
-    def __init__(self, path):
-        self.condition = threading.Condition()
-        self.revision = 0
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.path = path
-        with self.transaction() as db:
-            db.executescript((ROOT / 'sql' / 'schema.sql').read_text(encoding='utf-8'))
+    def __init__(self, dsn, on_commit=None):
+        self.dsn = dsn
+        self.on_commit = on_commit
+        with psycopg.connect(dsn) as db:
+            db.execute((ROOT / 'sql' / 'schema.sql').read_text(encoding='utf-8'))
 
     @contextmanager
     def transaction(self, write=False):
-        conn = sqlite3.connect(self.path, timeout=8)
-        try:
-            conn.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-            yield conn
-            conn.commit()
-        finally:
-            conn.close()
-        if write:
-            with self.condition:
-                self.revision += 1
-                self.condition.notify_all()
-
-    def wait(self, revision, timeout):
-        with self.condition:
-            self.condition.wait_for(lambda: self.revision != revision, timeout)
-            return self.revision
+        with psycopg.connect(self.dsn) as db:
+            if write:
+                # Serialize commands, layout changes and restore across threads for one household.
+                db.execute('SELECT pg_advisory_xact_lock(731094)')
+            else:
+                db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+            yield db
+        if write and self.on_commit:
+            self.on_commit()
 
     @staticmethod
     def all(db, table):
-        assert table in TABLES
-        return [json.loads(row[0]) for row in db.execute(f'SELECT body FROM {table} ORDER BY rowid')]
+        return [r[0] for r in db.execute(query(table, 'SELECT body FROM {} ORDER BY seq'))]
 
     @staticmethod
     def recent(db, table, limit):
-        assert table in TABLES
-        rows = db.execute(f'SELECT body FROM {table} ORDER BY rowid DESC LIMIT ?',(limit,))
-        return [json.loads(row[0]) for row in rows]
+        return [r[0] for r in db.execute(query(table, 'SELECT body FROM {} ORDER BY seq DESC LIMIT %s'), (limit,))]
 
     @staticmethod
     def get(db, table, ident):
-        assert table in TABLES
-        row = db.execute(f'SELECT body FROM {table} WHERE id=?',(ident,)).fetchone()
-        return json.loads(row[0]) if row else None
+        row = db.execute(query(table, 'SELECT body FROM {} WHERE id=%s'), (ident,)).fetchone()
+        return row[0] if row else None
 
     @staticmethod
     def put(db, table, obj):
-        assert table in TABLES
-        db.execute(f'INSERT INTO {table}(id,body) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
-                   (obj['id'], json.dumps(obj, ensure_ascii=False, allow_nan=False)))
+        db.execute(query(table, 'INSERT INTO {}(id,body) VALUES(%s,%s) ON CONFLICT(id) DO UPDATE SET body=excluded.body'),
+                   (obj['id'], Jsonb(obj)))
 
     @staticmethod
     def remove(db, table, ident):
-        assert table in TABLES
-        db.execute(f'DELETE FROM {table} WHERE id=?',(ident,))
+        db.execute(query(table, 'DELETE FROM {} WHERE id=%s'), (ident,))
 
     @staticmethod
     def clear(db, table):
-        assert table in TABLES
-        db.execute(f'DELETE FROM {table}')
+        db.execute(query(table, 'DELETE FROM {}'))
 
     @staticmethod
     def add_log(db, item):
-        log = {'time':item['updatedAt'],'state':item['state']}
-        db.execute('INSERT INTO state_log(item_id,body) VALUES(?,?)',
-                   (item['id'],json.dumps(log,ensure_ascii=False,allow_nan=False)))
+        db.execute('INSERT INTO state_log(item_id,body) VALUES(%s,%s)',
+                   (item['id'], Jsonb({'time': item['updatedAt'], 'state': item['state']})))
 
     @staticmethod
     def history(db, ident):
-        rows = db.execute('SELECT body FROM state_log WHERE item_id=? ORDER BY id DESC LIMIT 60',(ident,))
-        return [json.loads(row[0]) for row in rows][::-1]
+        rows = db.execute('SELECT body FROM state_log WHERE item_id=%s ORDER BY id DESC LIMIT 60', (ident,))
+        return [r[0] for r in rows][::-1]

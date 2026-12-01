@@ -1,0 +1,88 @@
+import React,{lazy,Suspense,useEffect,useState} from 'react';
+import {Armchair,Box,Compass,Expand,Grid2X2,Layers3,Move,Plus,Radio,ScanLine,Search,SquareDashed,Undo2,X} from 'lucide-react';
+import {ModelArt,Inspector} from './Common.jsx';
+import {place,wallPoint} from './layout.js';
+import Plan from './Plan.jsx';
+
+const House3D=lazy(()=>import('./House3D.jsx'));
+const hints={select:'点选物品 · 拖动环视 · 滚轮缩放',move:'点击目标位置，或拖动选中的模型',wall:'依次点击两个端点绘制墙体',place:'点击房间地面放置模型'};
+
+function Library({types,choose,close}){
+  const [query,setQuery]=useState(''),[category,setCategory]=useState('');
+  const matches=types.filter(t=>(!category||t.category===category)&&t.name.includes(query.trim()));
+  return <aside className="library"><div className="spread"><h3>模型库 <small>{types.length}</small></h3><button className="bare" onClick={close} aria-label="关闭模型库"><X size={17}/></button></div>
+    <label className="search"><Search size={15}/><input aria-label="搜索模型" placeholder="找家具或设备" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+    <select aria-label="模型类别" value={category} onChange={e=>setCategory(e.target.value)}><option value="">全部类别</option>{[...new Set(types.map(t=>t.category))].map(c=><option key={c}>{c}</option>)}</select>
+    <div className="model-options">{matches.map(t=><button key={t.id} draggable onDragStart={e=>{e.dataTransfer.setData('text/qiju-type',t.id);}} onClick={()=>choose(t)}><span><ModelArt type={t}/></span><b>{t.name}</b><small>{t.width} × {t.depth} m</small></button>)}
+    {!matches.length&&<p className="muted">没有匹配的模型。</p>}</div></aside>;
+}
+export default function Studio({home,selected,select,mutate,notify,editItem,removeItem,rotate,editRoom,editWall,showScene}){
+  const [mode,setMode]=useState('3d'),[tool,setTool]=useState('select'),[lib,setLib]=useState(false),[type,setType]=useState(null);
+  const [focus,setFocus]=useState(''),[full,setFull]=useState(false),[labels,setLabels]=useState(false),[low,setLow]=useState(true),[view,setView]=useState({name:'iso'}),[anchor,setAnchor]=useState(null);
+  const item=home.items.find(i=>i.id===selected);
+  const shownFocus=home.rooms.some(r=>r.id===focus)?focus:'';
+  const room=home.rooms.find(r=>r.id===shownFocus), devices=home.items.filter(i=>home.types.find(t=>t.id===i.typeId)?.capabilities.length);
+  function reset(){setTool('select');setAnchor(null);setType(null);setLib(false);}
+  useEffect(()=>{const key=e=>{if(e.key==='Escape'){reset();setFull(false);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
+  function choose(t){if(!home.rooms.length){editRoom(null);notify('请先添加房间。');return;}setType(t);setTool('place');setLib(false);setAnchor(null);}
+  async function saveAt(x,y,addType=null,moveId=null){
+    try{
+      if(x<0||x>12||y<0||y>8)throw Error('请选择图纸范围内的位置。');
+      if(addType||tool==='place'){
+        const t=addType||type;
+        if(!t)return;
+        const pose=place(home,t,x,y);
+        const saved=await mutate('/items','POST',{...pose,name:t.name,typeId:t.id},'已放置 '+t.name);
+        if(saved){select(saved.id);reset();}
+      }else if(tool==='move'||moveId){
+        const current=home.items.find(i=>i.id===(moveId||selected));if(!current)return;
+        const t=home.types.find(t=>t.id===current.typeId);
+        const pose=place(home,t,x,y,current.rotation,current.id);
+        const saved=await mutate('/items/'+current.id,'PATCH',pose,'位置已保存');
+        if(saved)reset();
+      }else if(tool==='wall'){
+        const p=wallPoint(home,x,y);
+        if(!anchor){setAnchor(p);return;}
+        const saved=await mutate('/walls','POST',{x1:anchor.x,y1:anchor.y,x2:p.x,y2:p.y},'墙体已保存');
+        if(saved)reset();
+      }
+    }catch(e){notify(e.message,true);}
+  }
+  const switchTool=t=>{setAnchor(null);setTool(t);setType(null);setLib(false);};
+  const onPoint=(x,y)=>saveAt(x,y);
+  const onMove=(x,y,id)=>saveAt(x,y,null,id||selected);
+  const onFlat=()=>setMode('2d');
+  const inspector={home,item,mutate,edit:editItem,remove:removeItem,rotate};
+  return <>
+    <div className="studio-summary"><span><i/> {home.rooms.length} 个空间</span><span>{home.items.length} 件物品</span><span>{devices.filter(i=>i.connection==='online').length} 台设备在线</span><span className="measure">12.0 × 8.0 m</span></div>
+    <div className="studio-grid">
+      <section className={'panel studio '+(full?'expanded':'')} aria-label="Home3D 建模工作区"><div className="studio-head"><div className="mode-tabs" aria-label="视图">
+        <button className={mode==='3d'?'active':''} onClick={()=>setMode('3d')}><Box size={16}/>三维空间</button><button className={mode==='2d'?'active':''} onClick={onFlat}><Grid2X2 size={16}/>平面图</button></div>
+        <div className="toolrow"><button className="bare" title="添加房间" aria-label="添加房间" onClick={()=>editRoom(null)}><Plus size={16}/>房间</button><button className="bare" aria-label={full?'退出宽屏':'宽屏视图'} onClick={()=>setFull(!full)}>{full?<X size={17}/>:<Expand size={17}/>}</button></div></div>
+        <div className={'stage '+(tool!=='select'?'editing':'')} onDragOver={e=>{if(e.dataTransfer.types.includes('text/qiju-type'))e.preventDefault();}}
+          onDrop={e=>{const t=home.types.find(t=>t.id===e.dataTransfer.getData('text/qiju-type'));if(!t)return;e.preventDefault();
+            const svg=e.target.closest('svg.plan-view');if(svg){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const at=p.matrixTransform(svg.getScreenCTM().inverse());saveAt(at.x,at.y,t);setLib(false);}
+            else{choose(t);notify('在三维地面上点击确定位置。');}}}>
+          {mode==='3d'?<Suspense fallback={<div className="view-error">正在载入三维工作台…</div>}><House3D {...{home,selected,focus:shownFocus,view,low,tool,onPick:select,onPoint,onMove,onFlat,anchor,labels}}/></Suspense>:
+          <Plan {...{home,selected,focus:shownFocus,anchor,tool,onPick:select,onPoint,onMove,onWall:editWall,route:home.cleaning}}/>}
+          {mode==='3d'&&<div className="view-tools"><button title="还原轴测视角" aria-label="还原轴测视角" onClick={()=>setView({name:'iso'})}><Compass size={17}/></button>
+            <button title="设备状态图层" aria-label="设备状态图层" aria-pressed={labels} onClick={()=>setLabels(!labels)}><Radio size={17}/></button><button title="俯视" aria-label="俯视" onClick={()=>setView({name:'top'})}><ScanLine size={17}/></button><button aria-label="切换墙高" title={low?'显示完整墙高':'显示剖切墙'} aria-pressed={!low} onClick={()=>setLow(!low)}><Layers3 size={17}/></button></div>}
+          {!home.rooms.length&&<div className="empty-stage"><h3>从第一个房间开始</h3><button onClick={()=>editRoom(null)}>添加房间</button></div>}
+          <div className="stage-key"><i/> {mode==='3d'?'Home3D · 三维模型':'Home3D · 米制平面图'}</div>
+          {lib&&<Library types={home.types} choose={choose} close={()=>setLib(false)}/>}
+        </div>
+        <div className="editor-tools"><button className={'primary '+(lib?'held':'')} onClick={()=>{setLib(!lib);setTool('select');setAnchor(null);}}><Armchair size={16}/>模型库</button>
+          <button className={tool==='move'?'held':''} disabled={!item} onClick={()=>switchTool(tool==='move'?'select':'move')}><Move size={16}/>移动</button>
+          <button className={tool==='wall'?'held':''} onClick={()=>switchTool(tool==='wall'?'select':'wall')}><SquareDashed size={16}/>绘墙</button>
+          {tool!=='select'&&<button className="bare" onClick={reset}><Undo2 size={15}/>取消</button>}
+          <span className="tool-hint">{type?type.name+' · ':''}{anchor?'点击终点完成墙段':hints[tool]}</span>
+        </div>
+      </section>
+      <aside className="rail"><section className="panel side rooms"><div className="spread"><h2>空间导航</h2>{room&&<button className="text" onClick={()=>editRoom(room)}>编辑房间</button>}</div>
+        <div className="room-list">{[{id:'',name:'全屋'},...home.rooms].map(r=><button key={r.id} className={shownFocus===r.id?'active':''} onClick={()=>{setFocus(r.id);setView({name:'iso'});if(r.id&&item?.roomId!==r.id)select(home.items.find(v=>v.roomId===r.id)?.id||'');}}>{r.name}</button>)}</div>
+        <label className="field compact"><span>选中物品</span><select aria-label="选择空间物品" value={item?.id||''} onChange={e=>select(e.target.value)}><option value="">选择…</option>{home.items.filter(i=>!shownFocus||i.roomId===shownFocus||i.id===selected).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
+      </section><Inspector {...inspector}/></aside>
+    </div>
+    <section className="panel scene-strip"><div><h2>一键场景</h2><p className="muted">查看设备变化后执行</p></div>{home.scenes.slice(0,3).map(s=><button key={s.id} onClick={()=>showScene(s)}><span>{s.icon}</span>{s.name}<span>↗</span></button>)}</section>
+  </>;
+}

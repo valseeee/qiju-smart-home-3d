@@ -11,7 +11,7 @@ LIMIT=1024*1024
 LIMITS={'rooms':100,'walls':1800,'items':2000,'scenes':100}
 ID_PATTERN=re.compile(r'[A-Za-z0-9_-]{1,56}')
 COLOR_PATTERN=re.compile(r'#[A-Fa-f0-9]{6}')
-ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock')
+ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT')
 
 class Backup:
     def __init__(self, home):
@@ -34,7 +34,7 @@ class Backup:
         with self.store.transaction() as db:
             result={**self.model(db),'exportedAt':time.time()}
         if len(json.dumps(result,ensure_ascii=False).encode())>LIMIT-2048:
-            raise Problem('户型超过浏览器备份上限，请停止服务后复制 SQLite 数据库。',413)
+            raise Problem('户型超过浏览器备份上限，请用 pg_dump 备份 PostgreSQL 数据库。',413)
         return result
 
     @staticmethod
@@ -68,7 +68,7 @@ class Backup:
         walls=[h.build_wall(row,row['id']) for row in rows['walls']]
         items=[]
         for row in rows['items']:
-            item=h.build_item(db,row,ident=row['id'],room_ids=room_ids)
+            item=h.build_item(db,row,ident=row['id'],room_ids=room_ids,walls=walls,peers=items)
             state=row.get('state')
             if not isinstance(state,dict):
                 raise Problem(f'{item["name"]} 的设备状态无效。')
