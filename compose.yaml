@@ -54,6 +54,7 @@ services:
       PGDATABASE: qiju
       POSTGRES_PASSWORD_FILE: /run/qiju/database
       QIJU_PASSWORD_FILE: /run/qiju/admin
+      QIJU_PASSWORD: ${QIJU_PASSWORD:-}
       QIJU_SIMULATOR_URL: http://simulator:8766
       QIJU_OLLAMA_URL: ${QIJU_OLLAMA_URL:-http://language:11434}
       QIJU_OLLAMA_MODEL: ${QIJU_OLLAMA_MODEL-qwen2.5:0.5b}

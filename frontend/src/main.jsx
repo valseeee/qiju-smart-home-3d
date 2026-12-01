@@ -42,7 +42,7 @@ function App(){
     const key=method+path;if(busy.current.has(key))return Promise.resolve(null);busy.current.add(key);
     return run(async()=>{try{const r=await api(path,method,p);await sync();if(msg)notify(typeof msg==='function'?msg(r):msg,['failed','timeout'].includes(r?.status));return r;}finally{busy.current.delete(key);}});
   }
-  async function login(password){try{await api('/login','POST',{password});await sync();setAuth(true);setError('');}catch(e){setError(e.message);}}
+  async function login(username,password){try{await api('/login','POST',{username,password});await sync();setAuth(true);setError('');}catch(e){setError(e.message);}}
   function nav(id){location.hash=id;setTab(id);setDialog(null);}
   const close=()=>{dialogSerial.current++;setDialog(null);};
   const editItem=item=>setDialog({kind:'item',item}), editRoom=room=>setDialog({kind:'room',room}), editScene=scene=>setDialog({kind:'scene',scene});

@@ -4,7 +4,7 @@
 
 ## 启动
 
-需要 Docker Desktop 或带 Compose v2 以上的 Docker Engine。Windows 双击 `start.cmd`，macOS / Linux 在项目根目录运行 `sh start.sh`。首次运行会构建镜像并生成保存在项目专属卷内的随机管理员口令。之后用同一命令可以继续使用原户型。
+需要 Docker Desktop 或带 Compose v2 以上的 Docker Engine。管理员账号为 `admin`。本机测试可用 `start.cmd --demo` 或 `sh start.sh --demo` 启动，测试密码与账号相同。也可在项目根目录的本地 `.env` 中设置 `QIJU_PASSWORD`，以后双击 `start.cmd` 或运行 `sh start.sh` 即可登录。常规启动若未指定密码，首次运行会生成保存在项目专属卷内的密码。之后用同一命令可以继续使用原户型。
 
 ```sh
 git clone --recurse-submodules -b feature/home3d-course https://github.com/valseeee/qiju-smart-home-3d.git

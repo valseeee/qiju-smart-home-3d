@@ -39,13 +39,14 @@ export function Login({onLogin,error}){
   return <main className="entry-screen">
     <div className="entry-photo"><img src="/interior-entry.webp" width="1400" height="1050" alt="" fetchPriority="high"/></div>
     <div className="entry-content"><Brand/><form aria-busy={busy} onSubmit={async e=>{
-      e.preventDefault();if(busy)return;const password=new FormData(e.currentTarget).get('password');
-      setBusy(true);try{await onLogin(password);}finally{setBusy(false);}
+      e.preventDefault();if(busy)return;const data=new FormData(e.currentTarget);
+      setBusy(true);try{await onLogin(data.get('username'),data.get('password'));}finally{setBusy(false);}
     }}>
-      <h1>登录家庭工作台</h1><p>输入项目启动时显示的管理员口令，进入你的住宅。</p>
-      <label className="field" htmlFor="house-password">管理员口令</label>
+      <h1>登录家庭工作台</h1><p>使用管理员账号进入你的住宅。</p>
+      <label className="field"><span>账号</span><input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} defaultValue="admin" required/></label>
+      <label className="field" htmlFor="house-password">密码</label>
       <div className="password-entry"><input id="house-password" name="password" type={visible?'text':'password'} required autoComplete="current-password" aria-invalid={!!error} aria-describedby={error?'login-error':undefined}/>
-        <button type="button" aria-label={visible?'隐藏口令':'显示口令'} aria-pressed={visible} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+        <button type="button" aria-label={visible?'隐藏密码':'显示密码'} aria-pressed={visible} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
       {error&&<p id="login-error" role="alert" className="danger">{error}</p>}
       <button className="primary enter-button" disabled={busy}>{busy?'正在登录…':'登录'}<ArrowRight size={17}/></button>
     </form></div>

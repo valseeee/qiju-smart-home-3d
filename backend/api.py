@@ -29,17 +29,17 @@ class Sessions:
         self.retry_at = 0
         self.lock = threading.Lock()
 
-    def login(self, supplied):
+    def login(self, username, supplied):
         now = time.monotonic()
         with self.lock:
             if now < self.retry_at:
                 raise Problem('尝试次数过多，请稍后重试。', 429)
-            if not isinstance(supplied, str) or not hmac.compare_digest(supplied.encode(), self.password):
+            if username != 'admin' or not isinstance(supplied, str) or not hmac.compare_digest(supplied.encode(), self.password):
                 self.failures += 1
                 if self.failures >= 5:
                     self.failures = 0
                     self.retry_at = now + 15
-                raise Problem('口令错误，请查看启动窗口。', 401)
+                raise Problem('账号或密码不正确。', 401)
             self.failures = 0
             self.sessions = {key: expiry for key, expiry in self.sessions.items() if expiry > now}
             token = secrets.token_urlsafe(32)
@@ -146,7 +146,7 @@ def session_status(request: Request):
 
 @app.post('/api/login')
 def login(request: Request, response: Response, p: Data):
-    token = request.app.state.sessions.login(p.get('password'))
+    token = request.app.state.sessions.login(p.get('username'),p.get('password'))
     response.set_cookie('qiju', token, httponly=True, samesite='strict', max_age=43200)
     return {'ok': True}
 
