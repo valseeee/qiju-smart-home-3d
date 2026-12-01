@@ -1,0 +1,221 @@
+[
+  {
+    "id": "lamp",
+    "name": "照明灯",
+    "category": "照明",
+    "icon": "◉",
+    "color": "#e5af55",
+    "width": 0.55,
+    "depth": 0.55,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "brightness",
+        "label": "亮度",
+        "kind": "number",
+        "initial": 70,
+        "min": 1,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "key": "color_temp",
+        "label": "色温",
+        "kind": "number",
+        "initial": 3500,
+        "min": 2200,
+        "max": 6500,
+        "unit": "K"
+      }
+    ]
+  },
+  {
+    "id": "ac",
+    "name": "空调",
+    "category": "温控",
+    "icon": "❄",
+    "color": "#69a6bb",
+    "width": 1.6,
+    "depth": 0.44,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "target_temp",
+        "label": "设定温度",
+        "kind": "number",
+        "initial": 26,
+        "min": 16,
+        "max": 30,
+        "unit": "°C"
+      },
+      {
+        "key": "mode",
+        "label": "模式",
+        "kind": "choice",
+        "initial": "cool",
+        "values": [
+          "cool",
+          "heat",
+          "fan"
+        ],
+        "labels": [
+          "制冷",
+          "制热",
+          "送风"
+        ]
+      },
+      {
+        "key": "fan_speed",
+        "label": "风速",
+        "kind": "choice",
+        "initial": "auto",
+        "values": [
+          "auto",
+          "low",
+          "high"
+        ],
+        "labels": [
+          "自动",
+          "低",
+          "高"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "curtain",
+    "name": "智能窗帘",
+    "category": "遮阳",
+    "icon": "▥",
+    "color": "#aa94c5",
+    "width": 1.8,
+    "depth": 0.26,
+    "capabilities": [
+      {
+        "key": "position",
+        "label": "开合度",
+        "kind": "number",
+        "initial": 75,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "id": "dehumidifier",
+    "name": "除湿机",
+    "category": "环境",
+    "icon": "◒",
+    "color": "#66a592",
+    "width": 0.65,
+    "depth": 0.7,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      }
+    ]
+  },
+  {
+    "id": "socket",
+    "name": "智能插座",
+    "category": "供电",
+    "icon": "◈",
+    "color": "#9aabc5",
+    "width": 0.42,
+    "depth": 0.42,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      }
+    ]
+  },
+  {
+    "id": "sofa",
+    "name": "三人沙发",
+    "category": "家具",
+    "icon": "▰",
+    "color": "#d7e0d3",
+    "width": 2.8,
+    "depth": 1.05,
+    "capabilities": []
+  },
+  {
+    "id": "table",
+    "name": "餐桌",
+    "category": "家具",
+    "icon": "▤",
+    "color": "#dfc5a5",
+    "width": 1.65,
+    "depth": 0.95,
+    "capabilities": []
+  },
+  {
+    "id": "bed",
+    "name": "双人床",
+    "category": "家具",
+    "icon": "▣",
+    "color": "#d6d8ea",
+    "width": 1.75,
+    "depth": 2.15,
+    "capabilities": []
+  },
+  {
+    "id": "desk",
+    "name": "书桌",
+    "category": "家具",
+    "icon": "▱",
+    "color": "#d7b698",
+    "width": 1.65,
+    "depth": 0.65,
+    "capabilities": []
+  },
+  {
+    "id": "cabinet",
+    "name": "储物柜",
+    "category": "家具",
+    "icon": "▦",
+    "color": "#ccc7bb",
+    "width": 1.36,
+    "depth": 0.48,
+    "capabilities": []
+  },
+  {
+    "id": "robot",
+    "name": "扫地机器人",
+    "category": "清洁",
+    "icon": "◍",
+    "color": "#75aeb0",
+    "width": 0.36,
+    "depth": 0.36,
+    "mobile": true,
+    "capabilities": [
+      {
+        "key": "battery",
+        "label": "电量",
+        "kind": "number",
+        "initial": 100,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "readOnly": true
+      }
+    ]
+  }
+]

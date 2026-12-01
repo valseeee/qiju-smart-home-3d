@@ -1,0 +1,111 @@
+[
+  {
+    "id": "home",
+    "name": "回家模式",
+    "icon": "⌂",
+    "description": "打开客厅灯，根据环境调整客厅空调",
+    "condition": "any",
+    "steps": [
+      {
+        "type": "lamp",
+        "room": "客厅",
+        "key": "power",
+        "value": true,
+        "delay": 0
+      },
+      {
+        "type": "lamp",
+        "room": "客厅",
+        "key": "brightness",
+        "value": 75,
+        "delay": 0.3
+      },
+      {
+        "type": "ac",
+        "room": "客厅",
+        "key": "comfort",
+        "delay": 0.5
+      }
+    ]
+  },
+  {
+    "id": "away",
+    "name": "离家模式",
+    "icon": "↗",
+    "description": "关闭照明、空调、除湿机和插座",
+    "condition": "any",
+    "steps": [
+      {
+        "type": "lamp",
+        "room": "",
+        "key": "power",
+        "value": false,
+        "delay": 0
+      },
+      {
+        "type": "ac",
+        "room": "",
+        "key": "power",
+        "value": false,
+        "delay": 0
+      },
+      {
+        "type": "dehumidifier",
+        "room": "",
+        "key": "power",
+        "value": false,
+        "delay": 0
+      },
+      {
+        "type": "socket",
+        "room": "",
+        "key": "power",
+        "value": false,
+        "delay": 0
+      }
+    ]
+  },
+  {
+    "id": "sleep",
+    "name": "睡眠模式",
+    "icon": "☾",
+    "description": "调暗卧室灯，拉上窗帘，按环境调节卧室空调",
+    "condition": "occupied",
+    "steps": [
+      {
+        "type": "lamp",
+        "room": "客厅",
+        "key": "power",
+        "value": false,
+        "delay": 0
+      },
+      {
+        "type": "lamp",
+        "room": "卧室",
+        "key": "power",
+        "value": true,
+        "delay": 0.3
+      },
+      {
+        "type": "lamp",
+        "room": "卧室",
+        "key": "brightness",
+        "value": 18,
+        "delay": 0
+      },
+      {
+        "type": "curtain",
+        "room": "",
+        "key": "position",
+        "value": 0,
+        "delay": 0
+      },
+      {
+        "type": "ac",
+        "room": "卧室",
+        "key": "comfort",
+        "delay": 0.5
+      }
+    ]
+  }
+]

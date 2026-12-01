@@ -1,0 +1,290 @@
+{
+  "rooms": [
+    {
+      "id": "living",
+      "name": "客厅",
+      "x": 0,
+      "y": 0,
+      "width": 7.2,
+      "depth": 4.65,
+      "color": "#e2eee3"
+    },
+    {
+      "id": "bedroom",
+      "name": "卧室",
+      "x": 7.2,
+      "y": 0,
+      "width": 4.8,
+      "depth": 4.65,
+      "color": "#ede6f3"
+    },
+    {
+      "id": "kitchen",
+      "name": "厨房",
+      "x": 0,
+      "y": 4.65,
+      "width": 4.5,
+      "depth": 3.35,
+      "color": "#f4e9d8"
+    },
+    {
+      "id": "entry",
+      "name": "玄关",
+      "x": 4.5,
+      "y": 4.65,
+      "width": 2.7,
+      "depth": 3.35,
+      "color": "#e9ede4"
+    },
+    {
+      "id": "study",
+      "name": "书房",
+      "x": 7.2,
+      "y": 4.65,
+      "width": 4.8,
+      "depth": 3.35,
+      "color": "#e3eef2"
+    }
+  ],
+  "walls": [
+    {
+      "id": "w1",
+      "x1": 0,
+      "y1": 0,
+      "x2": 12,
+      "y2": 0
+    },
+    {
+      "id": "w2",
+      "x1": 12,
+      "y1": 0,
+      "x2": 12,
+      "y2": 8
+    },
+    {
+      "id": "w3",
+      "x1": 12,
+      "y1": 8,
+      "x2": 6.4,
+      "y2": 8
+    },
+    {
+      "id": "w4",
+      "x1": 5.35,
+      "y1": 8,
+      "x2": 0,
+      "y2": 8
+    },
+    {
+      "id": "w5",
+      "x1": 0,
+      "y1": 8,
+      "x2": 0,
+      "y2": 0
+    },
+    {
+      "id": "w6",
+      "x1": 7.2,
+      "y1": 0,
+      "x2": 7.2,
+      "y2": 3.36
+    },
+    {
+      "id": "w7",
+      "x1": 7.2,
+      "y1": 4.29,
+      "x2": 7.2,
+      "y2": 5.65
+    },
+    {
+      "id": "w8",
+      "x1": 7.2,
+      "y1": 6.64,
+      "x2": 7.2,
+      "y2": 8
+    },
+    {
+      "id": "w9",
+      "x1": 0,
+      "y1": 4.65,
+      "x2": 3.15,
+      "y2": 4.65
+    },
+    {
+      "id": "w10",
+      "x1": 4.05,
+      "y1": 4.65,
+      "x2": 5.12,
+      "y2": 4.65
+    },
+    {
+      "id": "w11",
+      "x1": 6.25,
+      "y1": 4.65,
+      "x2": 12,
+      "y2": 4.65
+    },
+    {
+      "id": "w12",
+      "x1": 4.5,
+      "y1": 4.65,
+      "x2": 4.5,
+      "y2": 8
+    }
+  ],
+  "items": [
+    {
+      "id": "sofa",
+      "name": "沙发",
+      "typeId": "sofa",
+      "roomId": "living",
+      "x": 3.35,
+      "y": 1.6,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "dining",
+      "name": "餐桌",
+      "typeId": "table",
+      "roomId": "living",
+      "x": 4.0,
+      "y": 3.2,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "cooler",
+      "name": "客厅空调",
+      "typeId": "ac",
+      "roomId": "living",
+      "x": 5.63,
+      "y": 0.48,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "light",
+      "name": "客厅主灯",
+      "typeId": "lamp",
+      "roomId": "living",
+      "x": 0.9,
+      "y": 2.58,
+      "rotation": 0,
+      "state": {
+        "power": true,
+        "brightness": 72
+      }
+    },
+    {
+      "id": "shade",
+      "name": "客厅窗帘",
+      "typeId": "curtain",
+      "roomId": "living",
+      "x": 0.7,
+      "y": 1.15,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "dry",
+      "name": "客厅除湿机",
+      "typeId": "dehumidifier",
+      "roomId": "living",
+      "x": 6.35,
+      "y": 2.45,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "bed",
+      "name": "双人床",
+      "typeId": "bed",
+      "roomId": "bedroom",
+      "x": 9.45,
+      "y": 2.05,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "night",
+      "name": "卧室床头灯",
+      "typeId": "lamp",
+      "roomId": "bedroom",
+      "x": 10.98,
+      "y": 1.28,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "ac2",
+      "name": "卧室空调",
+      "typeId": "ac",
+      "roomId": "bedroom",
+      "x": 10.5,
+      "y": 0.46,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "cab",
+      "name": "玄关柜",
+      "typeId": "cabinet",
+      "roomId": "entry",
+      "x": 5.78,
+      "y": 7.28,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "kitchen-table",
+      "name": "厨房操作台",
+      "typeId": "desk",
+      "roomId": "kitchen",
+      "x": 1.64,
+      "y": 5.18,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "desk",
+      "name": "书桌",
+      "typeId": "desk",
+      "roomId": "study",
+      "x": 9.65,
+      "y": 5.44,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "study-light",
+      "name": "书房台灯",
+      "typeId": "lamp",
+      "roomId": "study",
+      "x": 10.88,
+      "y": 6.65,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "plug",
+      "name": "书房插座",
+      "typeId": "socket",
+      "roomId": "study",
+      "x": 8.12,
+      "y": 6.95,
+      "rotation": 0,
+      "state": {}
+    },
+    {
+      "id": "cleaner",
+      "name": "栖居扫地机器人",
+      "typeId": "robot",
+      "roomId": "entry",
+      "x": 5.875,
+      "y": 6.125,
+      "rotation": 0,
+      "state": {}
+    }
+  ]
+}
