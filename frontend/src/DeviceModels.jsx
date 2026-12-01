@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo} from 'react';
 import {useLoader} from '@react-three/fiber';
 import {BufferGeometry,CanvasTexture,Color,DoubleSide,Float32BufferAttribute,TextureLoader} from 'three';
-import {repeatMap} from './furnitureMaterials.js';
+import {LINEN_URLS,surfaceSet} from './furnitureMaterials.js';
 
 function Block({at=[0,0,0],size,color,roughness=.72,metalness=0,...props}) {
   return <mesh position={at} castShadow receiveShadow {...props}><boxGeometry args={size}/><meshStandardMaterial {...{color,roughness,metalness}}/></mesh>;
@@ -26,13 +26,14 @@ export function bulbTint(item){
 }
 function Drapery({span,position}){
   const width=span*(.10+.40*(1-position/100));
-  const map=repeatMap(useLoader(TextureLoader,'/materials/linen.webp'));
+  const maps=useLoader(TextureLoader,LINEN_URLS);
+  const linen=useMemo(()=>surfaceSet(maps,2.8,.46),[maps]);
   const curtain=useMemo(()=>{
     const vertices=[],uv=[],indices=[],columns=36,rows=4;
     for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
       const u=i/columns,v=j/rows,fold=Math.cos(u*8*Math.PI);
       vertices.push((u-.5)*width*(1.04-.04*v),.06+v*1.61+.008*fold*(1-v),(.034+.018*v)*fold);
-      uv.push(u*width*2.5,v*3.6);
+      uv.push(u*width,v*1.61);
       if(i&&j){
         const d=j*(columns+1)+i,c=d-1,b=d-(columns+1),a=b-1;
         indices.push(a,b,d,a,d,c);
@@ -47,7 +48,7 @@ function Drapery({span,position}){
   return <group><mesh position={[0,1.70,.025]} rotation={[0,0,Math.PI/2]} castShadow>
     <cylinderGeometry args={[.018,.018,span+.09,12]}/><meshStandardMaterial color="#7d715d" metalness={.74} roughness={.36}/>
   </mesh>{[-1,1].map(side=><mesh key={side} position={[side*(span-width)/2,0,.065]} geometry={curtain} castShadow receiveShadow>
-    <meshStandardMaterial color="#d1c2a8" map={map} bumpMap={map} bumpScale={.002} roughness={.97} side={DoubleSide}/>
+    <meshStandardMaterial color="#e2d5bd" {...linen} side={DoubleSide}/>
   </mesh>)}</group>;
 }
 export default function DeviceModel({item,type,clipHeight=Infinity}) {

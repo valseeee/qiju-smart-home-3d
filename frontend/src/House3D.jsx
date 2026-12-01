@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import DeviceModel, {bulbTint,softDisc} from './DeviceModels.jsx';
 import {DETAIL_URLS,furnishedScene} from './furnitureMaterials.js';
+import {daylightOpenings} from './daylight.js';
 import Architecture from './Architecture.jsx';
 import IndoorCamera,{GardenView} from './IndoorCamera.jsx';
 import DeviceLayer from './DeviceLayer.jsx';
@@ -153,6 +154,11 @@ function nearbyWall(item,walls){
   return nearest;
 }
 
+function WindowLight({source,dusk}){
+  const target=useMemo(()=>new Object3D(),[]);
+  return <><primitive object={target} position={source.target}/><spotLight target={target} position={source.position}
+    color={dusk?'#bacde2':'#fff1d7'} intensity={source.area*(dusk?.68:8.1)} angle={1.13} penumbra={.94} decay={2} distance={7}/></>;
+}
 function Lighting({home,room,types,dusk,inside}){
   const {scene,gl,invalidate,size}=useThree();
   const target=useMemo(()=>new Object3D(),[]);
@@ -164,7 +170,8 @@ function Lighting({home,room,types,dusk,inside}){
     scene.environment=baked.texture;studio.dispose();pmrem.dispose();invalidate();
     return ()=>{scene.environment=null;baked.dispose();};
   },[gl,scene,invalidate]);
-  useEffect(()=>{scene.environmentIntensity=dusk?.12:.30;invalidate();},[scene,dusk,invalidate]);
+  useEffect(()=>{scene.environmentIntensity=dusk?.15:.32;invalidate();},[scene,dusk,invalidate]);
+  const openings=useMemo(()=>daylightOpenings(home,room,types),[home.walls,home.items,home.rooms,room,types]);
   const lights=useMemo(()=>{
     const on=home.items.filter(i=>(!room||room.id===i.roomId)&&i.connection==='online'&&i.state.power&&i.state.brightness>0)
       .sort((a,b)=>b.state.brightness-a.state.brightness);
@@ -179,12 +186,13 @@ function Lighting({home,room,types,dusk,inside}){
   const resolution=size.width<520?1024:2048;
   return <>
     <primitive object={target} position={[x,0,z]}/>
-    <hemisphereLight args={[dusk?'#c4cfe3':'#f9f8f2',dusk?'#81878a':'#c2b4a5',dusk?.60:.82]}/>
+    <hemisphereLight args={[dusk?'#c0cde1':'#f7f7f0',dusk?'#817c77':'#beaa94',dusk?.46:.76]}/>
     <directionalLight target={target} position={dusk?[x-6,8,z-5]:[x-7,inside?7.2:12,z+5]} color={dusk?'#b6c6d5':'#fff3e2'}
       intensity={dusk?.61:2.10} castShadow shadow-mapSize={[resolution,resolution]} shadow-radius={4}
       shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10}
       shadow-normalBias={.016} shadow-bias={-.00016}/>
-    <directionalLight target={target} position={[x+6,7,z+2]} intensity={dusk?.28:.56} color={dusk?'#c8d3e4':'#e8f0f4'}/>
+    <directionalLight target={target} position={[x+6,7,z+2]} intensity={dusk?.23:.47} color={dusk?'#c8d3e4':'#e8f0f4'}/>
+    {openings.map(source=><WindowLight key={source.id} {...{source,dusk}}/>)}
     {lights.map(i=>{
       const t=types.get(i.typeId),pendant=t.model.layer==='ceiling';
       const height=elevation(i,t,home)+(pendant?-.04:t.model.height*.83);
@@ -213,7 +221,7 @@ function ContactShadows({home,room,types}){
   },[feet,types]);
   if(!feet.length)return null;
   return <instancedMesh key={feet.length} ref={mesh} args={[undefined,undefined,feet.length]} raycast={()=>{}}>
-    <planeGeometry args={[1,1]}/><meshBasicMaterial map={softDisc()} color="#4f4036" transparent opacity={.13} depthWrite={false}/>
+    <planeGeometry args={[1,1]}/><meshBasicMaterial map={softDisc()} color="#50423a" transparent opacity={.22} depthWrite={false}/>
   </instancedMesh>;
 }
 class ViewError extends React.Component {

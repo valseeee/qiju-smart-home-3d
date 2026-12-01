@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,Color,DoubleSide,Group,Mesh,MeshStandardMaterial,RepeatWrapping,SRGBColorSpace} from 'three';
+import {BufferAttribute,BufferGeometry,Color,DoubleSide,Group,Mesh,MeshStandardMaterial,NoColorSpace,RepeatWrapping,SRGBColorSpace,Vector2} from 'three';
 
 // The offline GLBs retain the source kit's face colours. Those colours identify the
 // individual parts even on meshes with one glTF material (for example, glass and legs).
@@ -13,20 +13,29 @@ const glassScreen=/^(television|computerScreen|laptop)/;
 const porcelain=/^(toilet|bathtub|bathroomSink|shower)/;
 const darkWood=/^(bed|sideTableDrawers|desk|cabinetTelevision|radio|bookcaseOpen|tableCross)/;
 
-export const DETAIL_URLS=['/materials/joinery.webp','/materials/linen.webp'];
-export function repeatMap(texture){
-  texture.wrapS=texture.wrapT=RepeatWrapping;
-  texture.colorSpace=SRGBColorSpace;
+function surfaceURLs(name){return ['', '-normal','-rough'].map(suffix=>'/materials/'+name+suffix+'.webp');}
+export const LINEN_URLS=surfaceURLs('linen');
+export const DETAIL_URLS=[...surfaceURLs('joinery'),...LINEN_URLS,...surfaceURLs('honed-stone')];
+export function repeatMap(texture,repeat=1,space=SRGBColorSpace){
+  if(texture.wrapS!==RepeatWrapping||texture.colorSpace!==space||texture.repeat.x!==repeat){
+    texture.wrapS=texture.wrapT=RepeatWrapping;
+    texture.colorSpace=space;texture.repeat.set(repeat,repeat);texture.anisotropy=4;texture.needsUpdate=true;
+  }
   return texture;
 }
-function finish(asset,hex,wood,linen){
+export function surfaceSet(textures,repeat,relief){
+  textures.forEach((texture,index)=>repeatMap(texture,repeat,index===0?SRGBColorSpace:NoColorSpace));
+  return {map:textures[0],normalMap:textures[1],roughnessMap:textures[2],roughness:1,normalScale:new Vector2(relief,relief)};
+}
+function finish(asset,hex,wood,linen,stone){
   const part=palette[hex];
+  if(hex==='worktop')return {color:'#e6dfcf',...stone};
   if(/^(pottedPlant|plantSmall[1-3])$/.test(asset)){
     const leaf=parseInt(hex.slice(2,4),16)>parseInt(hex.slice(0,2),16);
     return leaf?{color:'#'+hex,roughness:.68,side:DoubleSide}:{color:'#'+hex,roughness:.84};
   }
   if(asset==='loungeSofaLong'&&['786652','685541'].includes(hex))
-    return {color:'#'+hex,map:wood,roughness:.56};
+    return {color:'#'+hex,...wood};
   if(asset==='qijuArchMirror'){
     if(['9fb8b5','c3d5d1'].includes(hex))return {color:'#d2dbd6',metalness:1,roughness:.07};
     return {color:'#a5865c',metalness:.78,roughness:.32};
@@ -40,10 +49,10 @@ function finish(asset,hex,wood,linen){
   }
   if(part==='wood'||part==='woodDark'){
     if(/^(plant|pottedPlant)/.test(asset))return {color:asset==='pottedPlant'?'#b78066':'#b49d83',roughness:.87};
-    if(/^kitchenCabinetUpper/.test(asset))return {color:'#c9c6ae',roughness:.50};
+    if(/^kitchenCabinetUpper/.test(asset))return {color:'#d1d0b6',...wood};
     const walnut=darkWood.test(asset);
     return {color:part==='woodDark'?(walnut?'#765743':'#a48569'):(walnut?'#92705a':'#c0a488'),
-      map:wood,bumpMap:wood,bumpScale:.0038,roughness:.59};
+      ...wood};
   }
   if(part==='shade')return {color:'#efe5cc',roughness:.83};
   if(part==='leaf')return {color:'#57816a',roughness:.66};
@@ -60,7 +69,7 @@ function finish(asset,hex,wood,linen){
   if(part==='iron')return {color:'#363b39',metalness:.40,roughness:.39};
   if(textile.test(asset)){
     const color=part==='ivory'||part==='white'?'#f0e9db':part==='fabric'?'#af8167':part==='fabricDark'?'#92705e':'#'+hex;
-    return {color,map:linen,bumpMap:linen,bumpScale:.0025,roughness:.95};
+    return {color,...linen};
   }
   return {color:'#'+hex,roughness:.72};
 }
@@ -80,7 +89,7 @@ function bedThrow(type,linen){
     positions.push(x,height,-.455+v*.26+.007*Math.sin(u*11));
     const colour=([3,5,26,28].includes(j)?stripe:warp);
     normColours.push(colour.r,colour.g,colour.b);
-    uv.push(u*type.width*2,v*.26*type.depth*3);
+    uv.push(u*type.width,v*.26*type.depth);
     if(i&&j){const d=j*(cols+1)+i,c=d-1,b=d-(cols+1),a=b-1;indices.push(a,c,d,a,d,b);}
   }
   const geometry=new BufferGeometry();
@@ -88,7 +97,7 @@ function bedThrow(type,linen){
   geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2));
   geometry.setAttribute('color',new BufferAttribute(new Float32Array(normColours),3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
-  const throwMesh=new Mesh(geometry,new MeshStandardMaterial({map:linen,bumpMap:linen,bumpScale:.002,roughness:.97,vertexColors:true,side:DoubleSide}));
+  const throwMesh=new Mesh(geometry,new MeshStandardMaterial({...linen,vertexColors:true,side:DoubleSide}));
   throwMesh.castShadow=true;throwMesh.receiveShadow=true;
   return throwMesh;
 }
@@ -97,9 +106,10 @@ export function furnishedScene(gltf,type,maps){
   // GLTFLoader caches the source scene. Every placement shares the same geometry
   // and finishes; only a lamp's live emissive material needs its own instance.
   if(library.has(gltf))return library.get(gltf);
-  const [wood,linen]=maps.map(repeatMap);
+  const wood=surfaceSet(maps.slice(0,3),.85,.16),linen=surfaceSet(maps.slice(3,6),2.8,.46),stone=surfaceSet(maps.slice(6,9),.72,.23);
   const group=new Group(), swatch=new Color();
   const materialByColour=new Map();
+  const hasCounter=/^(kitchenCabinet(?!Upper)|kitchenBar|kitchenSink)/.test(asset);
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(source=>{
     if(!source.isMesh)return;
@@ -113,22 +123,29 @@ export function furnishedScene(gltf,type,maps){
       const top=ny>=nx&&ny>=nz,horizontal=nx>nz?z:x;
       const upright=!top&&type.model.height>Math.max(type.width,type.depth)*.9;
       // Physical metre coordinates keep grain scale consistent across differently sized parts.
-      uv[2*i]=(top?x:upright?y:horizontal)*1.35;
-      uv[2*i+1]=(top?z:upright?horizontal:y)*2.4;
+      // The scanned grain runs along V. Follow long worktops and upright wardrobe doors.
+      const longX=type.width>=type.depth;
+      uv[2*i]=top?(longX?z:x):(upright?horizontal:y);
+      uv[2*i+1]=top?(longX?x:z):(upright?y:horizontal);
     }
     for(let offset=0;offset<(raw.index?.count??position.count);offset+=3){
       const a=raw.index?raw.index.getX(offset):offset;
       swatch.fromBufferAttribute(color,a);
-      const hex=swatch.getHexString();
-      if(!batches.has(hex))batches.set(hex,[]);
-      const batch=batches.get(hex);
-      for(let j=0;j<3;j++)batch.push(raw.index?raw.index.getX(offset+j):offset+j);
+      let part=swatch.getHexString();
+      const b=raw.index?raw.index.getX(offset+1):offset+1,c=raw.index?raw.index.getX(offset+2):offset+2;
+      // The kit uses the same face colour for counters, the sunken steel basin and handles.
+      if(hasCounter&&(palette[part]==='metal'||palette[part]==='ivory')){
+        const height=(position.getY(a)+position.getY(b)+position.getY(c))/3;
+        if(height>=(asset==='kitchenCabinetDrawer'?.94:.80)&&(asset!=='kitchenSink'||height<.90))part='worktop';
+      }
+      if(!batches.has(part))batches.set(part,[]);
+      batches.get(part).push(a,b,c);
     }
     const coords=new BufferAttribute(uv,2);
     for(const [hex,indices] of batches){
       let material=materialByColour.get(hex);
       if(!material){
-        material=new MeshStandardMaterial(finish(asset,hex,wood,linen));
+        material=new MeshStandardMaterial(finish(asset,hex,wood,linen,stone));
         material.name=palette[hex]==='shade'?'lamp shade':hex;
         materialByColour.set(hex,material);
       }
