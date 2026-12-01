@@ -11,3 +11,8 @@ Author's distribution: https://opengameart.org/content/furniture-kit
 CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
 Selected OBJ meshes were converted to GLB, centered and normalized to plan dimensions. Some fabrics were recoloured.
 Matching isometric thumbnails are from the same package.
+
+Original Qiju assets
+The triptych relief, arched mirror and four tileable floor finishes were
+created for this project. The eight procedural device and opening previews
+were rendered from the same Three.js geometries used in the workbench.

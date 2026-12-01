@@ -97,7 +97,8 @@
     ],
     "model": {
       "device": "ac",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "ac"
     }
   },
   {
@@ -121,7 +122,8 @@
     ],
     "model": {
       "device": "curtain",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "curtain"
     }
   },
   {
@@ -141,7 +143,8 @@
       }
     ],
     "model": {
-      "device": "dehumidifier"
+      "device": "dehumidifier",
+      "preview": "dehumidifier"
     }
   },
   {
@@ -162,7 +165,8 @@
     ],
     "model": {
       "device": "socket",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "socket"
     }
   },
   {
@@ -176,7 +180,8 @@
     "capabilities": [],
     "model": {
       "asset": "loungeSofa",
-      "height": 0.88
+      "height": 0.88,
+      "supportHeight": 0.4
     }
   },
   {
@@ -205,7 +210,8 @@
     "capabilities": [],
     "model": {
       "asset": "bedDouble",
-      "height": 0.73
+      "height": 0.73,
+      "supportHeight": 0.57
     }
   },
   {
@@ -260,7 +266,8 @@
       }
     ],
     "model": {
-      "device": "robot"
+      "device": "robot",
+      "preview": "robot"
     }
   },
   {
@@ -274,7 +281,8 @@
     "capabilities": [],
     "model": {
       "asset": "loungeChair",
-      "height": 0.9
+      "height": 0.9,
+      "supportHeight": 0.43
     }
   },
   {
@@ -288,7 +296,8 @@
     "capabilities": [],
     "model": {
       "asset": "loungeChairRelax",
-      "height": 0.9
+      "height": 0.9,
+      "supportHeight": 0.4
     }
   },
   {
@@ -302,7 +311,8 @@
     "capabilities": [],
     "model": {
       "asset": "loungeSofaCorner",
-      "height": 0.9
+      "height": 0.9,
+      "supportHeight": 0.4
     }
   },
   {
@@ -638,7 +648,8 @@
     "capabilities": [],
     "model": {
       "asset": "bedSingle",
-      "height": 0.7
+      "height": 0.7,
+      "supportHeight": 0.53
     }
   },
   {
@@ -1021,7 +1032,8 @@
       "height": 1.12,
       "sill": 0.82,
       "mount": "window",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "casement"
     }
   },
   {
@@ -1038,7 +1050,8 @@
       "height": 0.56,
       "sill": 1.48,
       "mount": "window",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "transom"
     }
   },
   {
@@ -1055,7 +1068,690 @@
       "height": 2.06,
       "sill": 0,
       "mount": "door",
-      "layer": "wall"
+      "layer": "wall",
+      "preview": "doorframe"
+    }
+  },
+  {
+    "id": "chaiseSofa",
+    "name": "贵妃组合沙发",
+    "category": "客厅",
+    "icon": "◇",
+    "color": "#b58f73",
+    "width": 2.65,
+    "depth": 1.57,
+    "capabilities": [],
+    "model": {
+      "asset": "loungeSofaLong",
+      "height": 0.9,
+      "supportHeight": 0.4
+    }
+  },
+  {
+    "id": "compactCoffee",
+    "name": "原木方几",
+    "category": "客厅",
+    "icon": "◇",
+    "color": "#b58f73",
+    "width": 0.82,
+    "depth": 0.82,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCoffeeSquare",
+      "height": 0.41,
+      "support": true
+    }
+  },
+  {
+    "id": "squareGlass",
+    "name": "玻璃方几",
+    "category": "客厅",
+    "icon": "◇",
+    "color": "#b58f73",
+    "width": 0.81,
+    "depth": 0.81,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCoffeeGlassSquare",
+      "height": 0.4,
+      "support": true
+    }
+  },
+  {
+    "id": "linenTable",
+    "name": "亚麻桌布餐桌",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 1.58,
+    "depth": 0.86,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCloth",
+      "height": 0.77,
+      "support": true
+    }
+  },
+  {
+    "id": "crossTable",
+    "name": "十字脚餐桌",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 1.68,
+    "depth": 0.83,
+    "capabilities": [],
+    "model": {
+      "asset": "tableCross",
+      "height": 0.76,
+      "support": true
+    }
+  },
+  {
+    "id": "clearTable",
+    "name": "玻璃长餐桌",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 1.65,
+    "depth": 0.86,
+    "capabilities": [],
+    "model": {
+      "asset": "tableGlass",
+      "height": 0.76,
+      "support": true
+    }
+  },
+  {
+    "id": "archChair",
+    "name": "弯背餐椅",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.46,
+    "depth": 0.5,
+    "capabilities": [],
+    "model": {
+      "asset": "chairRounded",
+      "height": 0.9
+    }
+  },
+  {
+    "id": "squareStool",
+    "name": "方座吧凳",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.38,
+    "depth": 0.38,
+    "capabilities": [],
+    "model": {
+      "asset": "stoolBarSquare",
+      "height": 0.72
+    }
+  },
+  {
+    "id": "oakBench",
+    "name": "原木长凳",
+    "category": "玄关",
+    "icon": "◇",
+    "color": "#a9a47d",
+    "width": 1.35,
+    "depth": 0.4,
+    "capabilities": [],
+    "model": {
+      "asset": "bench",
+      "height": 0.47
+    }
+  },
+  {
+    "id": "lowBench",
+    "name": "软垫矮凳",
+    "category": "玄关",
+    "icon": "◇",
+    "color": "#a9a47d",
+    "width": 1.14,
+    "depth": 0.45,
+    "capabilities": [],
+    "model": {
+      "asset": "benchCushionLow",
+      "height": 0.41
+    }
+  },
+  {
+    "id": "wideShelf",
+    "name": "宽幅书柜",
+    "category": "书房",
+    "icon": "◇",
+    "color": "#849ba0",
+    "width": 1.52,
+    "depth": 0.36,
+    "capabilities": [],
+    "model": {
+      "asset": "bookcaseClosedWide",
+      "height": 1.64
+    }
+  },
+  {
+    "id": "backShelf",
+    "name": "背板书架",
+    "category": "书房",
+    "icon": "◇",
+    "color": "#849ba0",
+    "width": 0.85,
+    "depth": 0.37,
+    "capabilities": [],
+    "model": {
+      "asset": "bookcaseClosed",
+      "height": 1.72
+    }
+  },
+  {
+    "id": "mediaShelf",
+    "name": "开放电视柜",
+    "category": "客厅",
+    "icon": "◇",
+    "color": "#b58f73",
+    "width": 1.52,
+    "depth": 0.44,
+    "capabilities": [],
+    "model": {
+      "asset": "cabinetTelevision",
+      "height": 0.5,
+      "support": true
+    }
+  },
+  {
+    "id": "wallHooks",
+    "name": "壁挂衣帽钩",
+    "category": "玄关",
+    "icon": "◇",
+    "color": "#a9a47d",
+    "width": 0.92,
+    "depth": 0.17,
+    "capabilities": [],
+    "model": {
+      "asset": "coatRack",
+      "height": 0.25,
+      "layer": "wall",
+      "elevation": 1.38,
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "drawerBase",
+    "name": "抽屉地柜",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.84,
+    "depth": 0.62,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinetDrawer",
+      "height": 0.9,
+      "support": true
+    }
+  },
+  {
+    "id": "innerCounter",
+    "name": "转角地柜",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.9,
+    "depth": 0.9,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinetCornerInner",
+      "height": 0.9,
+      "support": true
+    }
+  },
+  {
+    "id": "roundCounter",
+    "name": "弧角地柜",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.9,
+    "depth": 0.9,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinetCornerRound",
+      "height": 0.9,
+      "support": true
+    }
+  },
+  {
+    "id": "gasHob",
+    "name": "燃气灶台",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.66,
+    "depth": 0.63,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenStove",
+      "height": 0.92
+    }
+  },
+  {
+    "id": "underFridge",
+    "name": "台下冰箱",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.61,
+    "depth": 0.62,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenFridgeSmall",
+      "height": 0.86,
+      "support": true
+    }
+  },
+  {
+    "id": "builtInFridge",
+    "name": "嵌入式冰箱",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.73,
+    "depth": 0.65,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenFridgeBuiltIn",
+      "height": 1.89
+    }
+  },
+  {
+    "id": "upperPair",
+    "name": "双门吊柜",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 1.0,
+    "depth": 0.35,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinetUpperDouble",
+      "height": 0.62,
+      "layer": "wall",
+      "elevation": 1.43,
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "upperLow",
+    "name": "矮吊柜",
+    "category": "餐厨",
+    "icon": "◇",
+    "color": "#c4ac82",
+    "width": 0.73,
+    "depth": 0.34,
+    "capabilities": [],
+    "model": {
+      "asset": "kitchenCabinetUpperLow",
+      "height": 0.36,
+      "layer": "wall",
+      "elevation": 1.55,
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "washTower",
+    "name": "叠放洗烘塔",
+    "category": "卫浴",
+    "icon": "◇",
+    "color": "#a8c6c6",
+    "width": 0.69,
+    "depth": 0.68,
+    "capabilities": [],
+    "model": {
+      "asset": "washerDryerStacked",
+      "height": 1.72
+    }
+  },
+  {
+    "id": "mirror",
+    "name": "台盆梳洗镜",
+    "category": "卫浴",
+    "icon": "◇",
+    "color": "#a8c6c6",
+    "width": 0.73,
+    "depth": 0.13,
+    "capabilities": [],
+    "model": {
+      "asset": "bathroomMirror",
+      "height": 0.84,
+      "layer": "wall",
+      "elevation": 1.03,
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "mirrorCab",
+    "name": "镜面储物柜",
+    "category": "卫浴",
+    "icon": "◇",
+    "color": "#a8c6c6",
+    "width": 0.42,
+    "depth": 0.18,
+    "capabilities": [],
+    "model": {
+      "asset": "bathroomCabinet",
+      "height": 0.68,
+      "layer": "wall",
+      "elevation": 1.12,
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "ceilingFan",
+    "name": "三叶智能吊扇",
+    "category": "温控",
+    "icon": "◇",
+    "color": "#80a4af",
+    "width": 1.15,
+    "depth": 1.15,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "fan_speed",
+        "label": "风速",
+        "kind": "choice",
+        "values": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "labels": [
+          "低速",
+          "中速",
+          "高速"
+        ],
+        "initial": "low"
+      }
+    ],
+    "model": {
+      "asset": "ceilingFan",
+      "height": 0.23,
+      "layer": "ceiling",
+      "elevation": 2.12,
+      "animation": "fan"
+    }
+  },
+  {
+    "id": "ceilingLight",
+    "name": "方形吸顶灯",
+    "category": "照明",
+    "icon": "◇",
+    "color": "#d5ae68",
+    "width": 0.39,
+    "depth": 0.39,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "brightness",
+        "label": "亮度",
+        "kind": "number",
+        "initial": 70,
+        "min": 1,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "key": "color_temp",
+        "label": "色温",
+        "kind": "number",
+        "initial": 3500,
+        "min": 2200,
+        "max": 6500,
+        "unit": "K"
+      }
+    ],
+    "model": {
+      "asset": "lampSquareCeiling",
+      "height": 0.23,
+      "layer": "ceiling",
+      "elevation": 2.15
+    }
+  },
+  {
+    "id": "squareLamp",
+    "name": "方罩台灯",
+    "category": "照明",
+    "icon": "◇",
+    "color": "#d5ae68",
+    "width": 0.31,
+    "depth": 0.29,
+    "capabilities": [
+      {
+        "key": "power",
+        "label": "开关",
+        "kind": "boolean",
+        "initial": false
+      },
+      {
+        "key": "brightness",
+        "label": "亮度",
+        "kind": "number",
+        "initial": 70,
+        "min": 1,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "key": "color_temp",
+        "label": "色温",
+        "kind": "number",
+        "initial": 3500,
+        "min": 2200,
+        "max": 6500,
+        "unit": "K"
+      }
+    ],
+    "model": {
+      "asset": "lampSquareTable",
+      "height": 0.43,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "throwPillow",
+    "name": "方形靠枕",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 0.4,
+    "depth": 0.16,
+    "capabilities": [],
+    "model": {
+      "asset": "pillow",
+      "height": 0.32,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "bolster",
+    "name": "长条靠枕",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 0.62,
+    "depth": 0.17,
+    "capabilities": [],
+    "model": {
+      "asset": "pillowLong",
+      "height": 0.29,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "sprig",
+    "name": "桌面观叶植物",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 0.35,
+    "depth": 0.31,
+    "capabilities": [],
+    "model": {
+      "asset": "plantSmall3",
+      "height": 0.38,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "musicRadio",
+    "name": "复古收音机",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 0.35,
+    "depth": 0.14,
+    "capabilities": [],
+    "model": {
+      "asset": "radio",
+      "height": 0.23,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "smallSpeaker",
+    "name": "桌面音箱",
+    "category": "书房",
+    "icon": "◇",
+    "color": "#849ba0",
+    "width": 0.16,
+    "depth": 0.16,
+    "capabilities": [],
+    "model": {
+      "asset": "speakerSmall",
+      "height": 0.26,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "keyboard",
+    "name": "桌面键盘",
+    "category": "书房",
+    "icon": "◇",
+    "color": "#849ba0",
+    "width": 0.42,
+    "depth": 0.16,
+    "capabilities": [],
+    "model": {
+      "asset": "computerKeyboard",
+      "height": 0.03,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "mouse",
+    "name": "无线鼠标",
+    "category": "书房",
+    "icon": "◇",
+    "color": "#849ba0",
+    "width": 0.065,
+    "depth": 0.105,
+    "capabilities": [],
+    "model": {
+      "asset": "computerMouse",
+      "height": 0.043,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "ovalRug",
+    "name": "跑道形地毯",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 1.9,
+    "depth": 0.92,
+    "capabilities": [],
+    "model": {
+      "asset": "rugRounded",
+      "height": 0.024,
+      "layer": "floor"
+    }
+  },
+  {
+    "id": "retroTV",
+    "name": "复古电视机",
+    "category": "客厅",
+    "icon": "◇",
+    "color": "#b58f73",
+    "width": 0.61,
+    "depth": 0.39,
+    "capabilities": [],
+    "model": {
+      "asset": "televisionVintage",
+      "height": 0.53,
+      "layer": "surface"
+    }
+  },
+  {
+    "id": "storageBin",
+    "name": "开口收纳箱",
+    "category": "玄关",
+    "icon": "◇",
+    "color": "#a9a47d",
+    "width": 0.42,
+    "depth": 0.35,
+    "capabilities": [],
+    "model": {
+      "asset": "cardboardBoxOpen",
+      "height": 0.32
+    }
+  },
+  {
+    "id": "terraRelief",
+    "name": "山峦三联浮雕",
+    "category": "陈设",
+    "icon": "◇",
+    "color": "#a0af95",
+    "width": 1.75,
+    "depth": 0.075,
+    "capabilities": [],
+    "model": {
+      "asset": "qijuTerraRelief",
+      "height": 0.78,
+      "layer": "wall",
+      "elevation": 1.07,
+      "source": "qiju",
+      "wallMounted": true
+    }
+  },
+  {
+    "id": "archMirror",
+    "name": "拱形穿衣镜",
+    "category": "玄关",
+    "icon": "◇",
+    "color": "#a9a47d",
+    "width": 0.64,
+    "depth": 0.085,
+    "capabilities": [],
+    "model": {
+      "asset": "qijuArchMirror",
+      "height": 1.48,
+      "layer": "wall",
+      "elevation": 0.21,
+      "source": "qiju",
+      "wallMounted": true
     }
   }
 ]

@@ -22,7 +22,9 @@ FABRIC = {
     'loungeSofa':'587b68', 'loungeSofaCorner':'70877b', 'loungeSofaOttoman':'a98263',
     'loungeChairRelax':'9c6550', 'bedDouble':'6e8c9a', 'bedSingle':'8594ac', 'bedBunk':'788fa0',
     'rugRectangle':'b9a88a', 'rugRound':'9aab99', 'chairDesk':'687f85', 'benchCushion':'899578',
-    'chairCushion':'ad7653',
+    'chairCushion':'ad7653', 'loungeSofaLong':'778c78', 'tableCloth':'bdac8f',
+    'pillow':'af7257', 'pillowLong':'688f87', 'rugRounded':'9d7665',
+    'benchCushionLow':'718e90',
 }
 
 
@@ -46,7 +48,7 @@ def thumbnail(img, tint):
     return img
 
 
-def glb(obj, mtl, tint):
+def glb(obj, mtl, tint, credit='Kenney.nl (CC0)'):
     materials = {}
     for line in mtl.splitlines():
         words = line.split()
@@ -92,7 +94,7 @@ def glb(obj, mtl, tint):
         accessors.append({'bufferView':index,'componentType':5126,'count':len(values)//3,'type':'VEC3'})
         buffers.extend(packed)
     accessors[0].update(min=[-.5,0,-.5], max=[.5,1,.5])
-    data = {'asset':{'version':'2.0','copyright':'Kenney.nl (CC0)'},'scene':0,'scenes':[{'nodes':[0]}],
+    data = {'asset':{'version':'2.0','copyright':credit},'scene':0,'scenes':[{'nodes':[0]}],
             'nodes':[{'mesh':0}],'meshes':[{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'COLOR_0':2},'material':0}]}],
             'materials':[{'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':.82}}],
             'buffers':[{'byteLength':len(buffers)}],'bufferViews':views,'accessors':accessors}
@@ -109,7 +111,7 @@ if __name__ == '__main__':
     dst = ROOT/'frontend/public/models'
     dst.mkdir(parents=True,exist_ok=True)
     types = json.loads((ROOT/'config/types.json').read_text(encoding='utf-8'))
-    assets = sorted({t['model']['asset'] for t in types if 'asset' in t['model']})
+    assets = sorted({t['model']['asset'] for t in types if 'asset' in t['model'] and t['model'].get('source','kenney')=='kenney'})
     with zipfile.ZipFile(args.archive) as archive:
         for asset in assets:
             source = 'Models/'+asset
