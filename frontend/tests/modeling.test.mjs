@@ -70,6 +70,21 @@ test('showcase cushions sit on seats and wall and ceiling fixtures retain real e
   }
 });
 
+test('showcase accessories rest on real surfaces and the editor can stack books on separate boards',()=>{
+  const scene={...JSON.parse(readFileSync(new URL('../../config/showcase.json',import.meta.url))),types};
+  for(const item of scene.items.filter(i=>get(i.typeId).model.layer==='surface'))
+    assert.ok(elevation(item,get(item.typeId),scene)>0,item.id);
+  const books=scene.items.find(i=>i.id==='sy-shelf-guides');
+  assert.equal(elevation(books,get('books'),scene),.644);
+  assert.equal(elevation({...books,shelfLevel:3},get('books'),scene),1.142);
+  const other={...books,id:'other-books',shelfLevel:1};
+  const rack=scene.items.find(i=>i.id==='sy-bookcase');
+  const onlyRack={...scene,items:[rack,books,other]};
+  assert.doesNotThrow(()=>place(onlyRack,get('books'),books.x,books.y,books.rotation,books.id,true));
+  other.shelfLevel=2;
+  assert.throws(()=>place(onlyRack,get('books'),books.x,books.y,books.rotation,books.id,true),/空间不足/);
+});
+
 test('room cutaways clip shared walls and mounted art stays against the chosen face',()=>{
   const room={id:'bedroom',x:6,y:2,width:6,depth:5};
   const clipped=clipWall({id:'north',x1:0,y1:2,x2:12,y2:2},room);

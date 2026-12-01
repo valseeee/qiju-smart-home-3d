@@ -12,7 +12,7 @@ LIMIT=1024*1024
 LIMITS={'rooms':100,'walls':1800,'items':2000,'scenes':100}
 ID_PATTERN=re.compile(r'[A-Za-z0-9_-]{1,56}')
 COLOR_PATTERN=re.compile(r'#[A-Fa-f0-9]{6}')
-ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT','wallSide')
+ITEM_FIELDS=('id','typeId','roomId','name','x','y','rotation','connection','state','updatedAt','dock','wallId','wallT','wallSide','shelfLevel')
 
 def validate_dock(dock,template):
     if not template.get('mobile') or not isinstance(dock,list) or len(dock)!=2:

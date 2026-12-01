@@ -1,9 +1,11 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { DoubleSide, MOUSE, Plane, Raycaster, Vector2, Vector3, PCFShadowMap } from 'three';
+import { DoubleSide, MOUSE, Object3D, Plane, PMREMGenerator, Raycaster, Vector2, Vector3, PCFShadowMap, TextureLoader } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import DeviceModel, {bulbTint,LightEffect} from './DeviceModels.jsx';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import DeviceModel, {bulbTint,softDisc} from './DeviceModels.jsx';
+import {DETAIL_URLS,furnishedScene} from './furnitureMaterials.js';
 import Architecture from './Architecture.jsx';
 import DeviceLayer from './DeviceLayer.jsx';
 import {clipWall,elevation,wallHeight} from './layout.js';
@@ -29,12 +31,18 @@ function CameraRig({view,room,editing,onDropModel,types}) {
   },[camera,gl,invalidate]);
   useEffect(()=>{
     const c=ctrl.current;
-    const x=room?room.x+room.width/2:6, z=room?room.y+room.depth/2:4;
-    c.target.set(x,.58,z);
+    const width=(room?.width||12)+.36,depth=(room?.depth||8)+.36;
+    const x=room?room.x+room.width/2:6,z=room?room.y+room.depth/2:4;
+    // An orthographic fit includes the plinth and tall walls. This also lets a
+    // long corridor use the canvas width without cropping the top of a small bath.
+    c.target.set(x,1.04,z);
     const [dx,dy,dz]=view.name==='top'?[0,22,.01]:view.name==='front'?[1,11,17]:[8.7,13.8,15.5];
-    camera.position.set(x+dx,dy,z+dz);
-    const span=room?Math.max(room.width,room.depth)*1.65:16.15;
-    camera.zoom=Math.min(size.width/span,size.height/(room?span*.78:10.85));
+    camera.position.set(x+dx,c.target.y+dy,z+dz);camera.lookAt(c.target);
+    const right=new Vector3(1,0,0).applyQuaternion(camera.quaternion);
+    const up=new Vector3(0,1,0).applyQuaternion(camera.quaternion);
+    const span=v=>Math.abs(v.x)*width+Math.abs(v.z)*depth+Math.abs(v.y)*3.04;
+    camera.zoom=Math.min(size.width*.90/span(right),size.height*.90/span(up));
+    c.minZoom=Math.min(19,camera.zoom*.76);c.maxZoom=Math.max(190,camera.zoom*1.5);
     camera.updateProjectionMatrix();c.update();invalidate();
   },[camera,size.width,size.height,room?.id,room?.width,room?.depth,room?.x,room?.y,view]);
   useEffect(()=>{if(ctrl.current)ctrl.current.enableRotate=!editing;},[editing]);
@@ -58,14 +66,32 @@ function CameraRig({view,room,editing,onDropModel,types}) {
   },[camera,gl,scene,onDropModel,types]);
   return null;
 }
-function Asset({type}) {
+function Asset({type,item,dusk=false}) {
   const gltf=useLoader(GLTFLoader,'/models/'+type.model.asset+'.glb');
-  const object=useMemo(()=>{
-    const instance=gltf.scene.clone(true);
-    instance.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
-    return instance;
-  },[gltf]);
-  return <primitive object={object} dispose={null} scale={[type.width,type.model.height,type.depth]}/>;
+  const maps=useLoader(TextureLoader,DETAIL_URLS);
+  const invalidate=useThree(s=>s.invalidate);
+  const {object,shades}=useMemo(()=>{
+    const object=furnishedScene(gltf,type,maps).clone(true),shades=[];
+    object.traverse(node=>{
+      if(node.material?.name==='lamp shade'){
+        node.material=node.material.clone();shades.push(node.material);
+      }
+    });
+    return {object,shades};
+  },[gltf,type.id,maps]);
+  useLayoutEffect(()=>{
+    if(!shades.length||!item)return;
+    const on=item.connection==='online'&&item.state.power;
+    for(const mat of shades){
+      mat.emissive.copy(bulbTint(item));
+      mat.color.set(on?'#dac8a7':'#d5c9b1');
+      mat.emissiveIntensity=on?(item.state.brightness??0)/100*(dusk?1.10:.39):0;
+    }
+    invalidate();
+  },[shades,item?.connection,item?.state.power,item?.state.brightness,item?.state.color_temp,dusk,invalidate]);
+  useEffect(()=>()=>shades.forEach(mat=>mat.dispose()),[shades]);
+  const reverse=type.model.wallMounted&&type.model.source!=='qiju';
+  return <primitive object={object} dispose={null} scale={[type.width,type.model.height,type.depth]} rotation-y={reverse?Math.PI:0}/>;
 }
 function Marker({type}) {
   const x=type.width/2+.045,z=type.depth/2+.045,arm=Math.min(.18,x*.65,z*.65);
@@ -110,8 +136,7 @@ function Model({item,type,home,selected,onPick,tool,onPoint,onMove,dusk,clipHeig
   };
   return <group name={'item:'+item.id} position={[preview?.[0]??item.x,lift,preview?.[1]??item.y]} rotation={[0,-item.rotation*Math.PI/180,0]}
     onPointerDown={down} onPointerMove={moving} onPointerUp={up} onPointerCancel={()=>{start.current=null;setPreview(null);}} onClick={activate}>
-    {type.model?.animation==='fan'?<Fan item={item} type={type}/>:type.model?.asset?<Asset type={type}/>:<DeviceModel item={item} type={type} clipHeight={clipHeight}/>}
-    {'brightness' in item.state&&<LightEffect item={item} height={(type.model?.height||1)*.86} poolY={type.model?.layer==='ceiling'?-lift:0} dusk={dusk}/>}
+    {type.model?.animation==='fan'?<Fan item={item} type={type}/>:type.model?.asset?<Asset {...{type,item,dusk}}/>:<DeviceModel item={item} type={type} clipHeight={clipHeight}/>}
     {selected&&<Marker type={type}/>}
   </group>;
 }
@@ -126,54 +151,139 @@ function nearbyWall(item,walls){
   }
   return nearest;
 }
+
+function Lighting({home,room,types,dusk}){
+  const {scene,gl,invalidate,size}=useThree();
+  const target=useMemo(()=>new Object3D(),[]);
+  useLayoutEffect(()=>{
+    // A small prefiltered studio environment gives metal and glass a real reflection.
+    // It is generated once per canvas, independently of the number of lights or models.
+    const studio=new RoomEnvironment(),pmrem=new PMREMGenerator(gl);
+    const baked=pmrem.fromScene(studio,.04,.1,50,{size:64});
+    scene.environment=baked.texture;studio.dispose();pmrem.dispose();invalidate();
+    return ()=>{scene.environment=null;baked.dispose();};
+  },[gl,scene,invalidate]);
+  useEffect(()=>{scene.environmentIntensity=dusk?.12:.30;invalidate();},[scene,dusk,invalidate]);
+  const lights=useMemo(()=>{
+    const on=home.items.filter(i=>(!room||room.id===i.roomId)&&i.connection==='online'&&i.state.power&&i.state.brightness>0)
+      .sort((a,b)=>b.state.brightness-a.state.brightness);
+    const rooms=new Set(),first=[],extra=[];
+    for(const item of on){
+      if(rooms.has(item.roomId))extra.push(item);
+      else{first.push(item);rooms.add(item.roomId);}
+    }
+    return first.concat(extra).slice(0,8);
+  },[home.items,room]);
+  const x=room?room.x+room.width/2:6,z=room?room.y+room.depth/2:4;
+  const resolution=size.width<520?1024:2048;
+  return <>
+    <primitive object={target} position={[x,0,z]}/>
+    <hemisphereLight args={[dusk?'#c4cfe3':'#f9f8f2',dusk?'#81878a':'#c2b4a5',dusk?.60:.82]}/>
+    <directionalLight target={target} position={dusk?[x-6,8,z-5]:[x-7,12,z+5]} color={dusk?'#b6c6d5':'#fff3e2'}
+      intensity={dusk?.61:2.10} castShadow shadow-mapSize={[resolution,resolution]} shadow-radius={4}
+      shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10}
+      shadow-normalBias={.016} shadow-bias={-.00016}/>
+    <directionalLight target={target} position={[x+6,7,z+2]} intensity={dusk?.28:.56} color={dusk?'#c8d3e4':'#e8f0f4'}/>
+    {lights.map(i=>{
+      const t=types.get(i.typeId),pendant=t.model.layer==='ceiling';
+      const height=elevation(i,t,home)+(pendant?-.04:t.model.height*.83);
+      const intensity=(.3+i.state.brightness/100)*(pendant?6.1:t.model.layer==='surface'?2.7:4.4);
+      return <pointLight key={i.id} position={[i.x,height,i.y]} color={bulbTint(i)}
+        intensity={intensity*(dusk?1:.33)} distance={pendant?5.5:3.4} decay={2}/>;
+    })}
+  </>;
+}
+
+function ContactShadows({home,room,types}){
+  const mesh=useRef(null);
+  const feet=useMemo(()=>home.items.filter(i=>{
+    const t=types.get(i.typeId);
+    return (!room||i.roomId===room.id)&&!t.model.layer&&!t.model.device&&t.width*t.depth>.22;
+  }),[home.items,room,types]);
+  useLayoutEffect(()=>{
+    if(!mesh.current)return;
+    const pose=new Object3D();
+    feet.forEach((i,index)=>{
+      const t=types.get(i.typeId);
+      pose.position.set(i.x,.003,i.y);pose.rotation.set(-Math.PI/2,0,-i.rotation*Math.PI/180);
+      pose.scale.set(t.width*1.25,t.depth*1.25,1);pose.updateMatrix();mesh.current.setMatrixAt(index,pose.matrix);
+    });
+    mesh.current.instanceMatrix.needsUpdate=true;mesh.current.computeBoundingSphere();
+  },[feet,types]);
+  if(!feet.length)return null;
+  return <instancedMesh key={feet.length} ref={mesh} args={[undefined,undefined,feet.length]} raycast={()=>{}}>
+    <planeGeometry args={[1,1]}/><meshBasicMaterial map={softDisc()} color="#4f4036" transparent opacity={.13} depthWrite={false}/>
+  </instancedMesh>;
+}
 class ViewError extends React.Component {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   render(){return this.state.failed?<div className="view-error"><strong>三维画布未能加载</strong><p>可检查浏览器硬件加速，或切换到平面图继续布置。</p><button onClick={this.props.onFlat}>打开平面图</button></div>:this.props.children;}
 }
+
+function ReadyPart({tracker,id}){
+  const invalidate=useThree(s=>s.invalidate);
+  useLayoutEffect(()=>{
+    tracker.waiting.delete(id);invalidate();
+  },[tracker,id,invalidate]);
+  return null;
+}
+function ReadyFrame({tracker,show}){
+  const pending=useRef(0);
+  useLayoutEffect(()=>()=>cancelAnimationFrame(pending.current),[tracker]);
+  useFrame(()=>{
+    if(tracker.waiting.size||tracker.reported)return;
+    tracker.reported=true;
+    // R3F draws just after its frame callbacks. The following animation frame
+    // signals that the complete scene was drawn, including on demand canvases.
+    pending.current=requestAnimationFrame(()=>show(tracker));
+  });
+  return null;
+}
 export default function House3D({home,selected,focus,view,low,tool,onPick,onPoint,onMove,onFlat,onDropModel,mounting,anchor,labels,dusk=false}) {
   const room=home.rooms.find(r=>r.id===focus);
   const visibleWalls=useMemo(()=>home.walls.map(w=>clipWall(w,room)).filter(Boolean),[home.walls,room]);
   const types=useMemo(()=>new Map(home.types.map(t=>[t.id,t])),[home.types]);
-  const lit=dusk?home.items.filter(i=>i.connection==='online'&&i.state.power&&i.state.brightness&&(!focus||i.roomId===focus)).slice(0,4):[];
-  return <ViewError onFlat={onFlat}><Canvas orthographic frameloop="demand" dpr={[1,1.55]} shadows={{type:PCFShadowMap}}
-    gl={{antialias:true,powerPreference:'high-performance'}} camera={{near:.1,far:120}}
-    fallback={<div className="view-error"><p>此浏览器无法创建 WebGL 画布。</p><button onClick={onFlat}>打开平面图</button></div>}>
-    <color attach="background" args={[dusk?'#35444a':'#edeae2']}/>
-    <hemisphereLight args={[dusk?'#b4c9de':'#fffcf2',dusk?'#555b66':'#b8c7c4',dusk?.84:1.65]}/>
-    <directionalLight position={dusk?[-8,8,-3]:[-3,15,8]} color={dusk?'#ffbd87':'#fff4df'} intensity={dusk?1.35:1.95}
-      castShadow shadow-mapSize={[2048,2048]} shadow-radius={2.8}
-      shadow-camera-left={-15} shadow-camera-right={15} shadow-camera-top={15} shadow-camera-bottom={-15}
-      shadow-normalBias={.025} shadow-bias={-.00012}/>
-    <directionalLight position={[14,8,-5]} intensity={dusk?.46:.74} color={dusk?'#a9c6e5':'#e6f0ef'}/>
-    {lit.map(i=>{const t=home.types.find(t=>t.id===i.typeId);
-      return <pointLight key={i.id} position={[i.x,elevation(i,t,home)+(t.model.height||1)*.87,i.y]}
-        color={bulbTint(i)} intensity={1+i.state.brightness*.068} distance={4.8} decay={2}/>;})}
-    <group onClick={e=>{if(e.delta<=4){stop(e);const p=(mounting&&wallHit(e))||groundPoint(e);if(p)onPoint(p.x,p.z);}}}>
-      <Architecture home={home} focus={focus} low={low}/>
-      <mesh rotation={[-Math.PI/2,0,0]} position={[6,-.454,4]} receiveShadow><planeGeometry args={[100,100]}/>
-        <meshStandardMaterial color={dusk?'#57656c':'#e9e6dd'} roughness={1}/></mesh>
-    </group>
-    {home.items.map(item=>{
-      const type=types.get(item.typeId),model=type.model,chosen=selected===item.id;
-      if(room&&item.roomId!==room.id&&!(model.mount&&item.x>=room.x&&item.x<=room.x+room.width&&item.y>=room.y&&item.y<=room.y+room.depth))return null;
-      let clipHeight;
-      if(low&&!chosen){
-        if(model.layer==='ceiling')return null;
-        if(model.layer==='wall'){
-          const wall=item.wallId?visibleWalls.find(w=>w.id===item.wallId):nearbyWall(item,visibleWalls);
-          if(wall){
-            const height=wallHeight(wall,low,room);
-            clipHeight=height-elevation(item,type,home);
-            if(!model.mount&&height<.3&&clipHeight<(model.height||.4))return null;
-            if(clipHeight<=.001)return null;
-          }
+  const visible=home.items.flatMap(item=>{
+    const type=types.get(item.typeId),model=type.model,chosen=selected===item.id;
+    if(room&&item.roomId!==room.id&&!(model.mount&&item.x>=room.x&&item.x<=room.x+room.width&&item.y>=room.y&&item.y<=room.y+room.depth))return [];
+    let clipHeight;
+    if(low&&!chosen){
+      if(model.layer==='ceiling')return [];
+      if(model.layer==='wall'){
+        const wall=item.wallId?visibleWalls.find(w=>w.id===item.wallId):nearbyWall(item,visibleWalls);
+        if(wall){
+          const height=wallHeight(wall,low,room);
+          clipHeight=height-elevation(item,type,home);
+          if(clipHeight<=.001||(!model.mount&&height<.3&&clipHeight<(model.height||.4)))return [];
         }
       }
-      return <Suspense key={item.id} fallback={null}><Model {...{item,type,home,tool,onPick,onPoint,onMove,dusk,clipHeight}} selected={chosen}/></Suspense>;
-    })}
+    }
+    return [{item,type,clipHeight,chosen}];
+  });
+  const signature=JSON.stringify([home.name,focus,low,dusk,(room?[room]:home.rooms).map(r=>[r.id,r.floorFinish]),visible.map(({item})=>[item.id,item.typeId])]);
+  const tracker=useMemo(()=>({waiting:new Set(['architecture',...visible.map(v=>'item:'+v.item.id)]),reported:false}),[signature]);
+  const [painted,showPainted]=useState(null),ready=painted===tracker;
+  return <ViewError onFlat={onFlat}><div className="house-render" data-scene-ready={ready} data-visible-models={visible.length} aria-busy={!ready} style={{position:'absolute',inset:0}}>
+    <Canvas orthographic frameloop="demand" dpr={[1,1.55]} shadows={{type:PCFShadowMap}}
+    gl={{antialias:true,powerPreference:'high-performance'}} camera={{near:.1,far:120}}
+    fallback={<div className="view-error"><p>此浏览器无法创建 WebGL 画布。</p><button onClick={onFlat}>打开平面图</button></div>}>
+    <color attach="background" args={[dusk?'#393e43':'#e7e3db']}/>
+    <Lighting {...{home,room,types,dusk}}/>
+    <group onClick={e=>{if(e.delta<=4){stop(e);const p=(mounting&&wallHit(e))||groundPoint(e);if(p)onPoint(p.x,p.z);}}}>
+      <Suspense fallback={null}><Architecture home={home} focus={focus} low={low}/><ReadyPart tracker={tracker} id="architecture"/></Suspense>
+      <mesh rotation={[-Math.PI/2,0,0]} position={[6,-.454,4]} receiveShadow><planeGeometry args={[100,100]}/>
+        <shadowMaterial color={dusk?'#11171c':'#756e65'} opacity={dusk?.36:.23} depthWrite={false}/></mesh>
+    </group>
+    <ContactShadows {...{home,room,types}}/>
+    {visible.map(({item,type,clipHeight,chosen})=><Suspense key={item.id} fallback={null}>
+      <Model {...{item,type,home,tool,onPick,onPoint,onMove,dusk,clipHeight}} selected={chosen}/>
+      <ReadyPart tracker={tracker} id={'item:'+item.id}/>
+    </Suspense>)}
     {anchor&&<mesh position={[anchor.x,.065,anchor.y]}><sphereGeometry args={[.12,12,8]}/><meshBasicMaterial color="#d37541"/></mesh>}
     {labels&&tool==='select'&&<DeviceLayer home={home} focus={focus} select={onPick}/>}
     <CameraRig view={view} room={room} editing={tool!=='select'} onDropModel={onDropModel} types={home.types}/>
-  </Canvas></ViewError>;
+    <ReadyFrame tracker={tracker} show={showPainted}/>
+  </Canvas>{!ready&&<span className="scene-loading" role="status"
+    style={{position:'absolute',left:'50%',bottom:12,transform:'translateX(-50%)',pointerEvents:'none',padding:'4px 10px',borderRadius:4,whiteSpace:'nowrap',background:'#faf7efed',color:'#524d42',fontSize:12}}>正在载入空间模型…</span>}</div></ViewError>;
 }

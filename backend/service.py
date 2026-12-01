@@ -96,6 +96,12 @@ class Home:
             if 'dock' in previous and (item['x'],item['y'])==(previous['x'],previous['y']):
                 item['dock']=previous['dock']
         template=self.types[type_id]
+        shelf_level=values.get('shelfLevel')
+        if shelf_level is not None:
+            levels=max(len(t['model'].get('shelfHeights',[])) for t in self.types.values())
+            if template['model'].get('layer')!='surface' or type(shelf_level) is not int or not 1<=shelf_level<=levels:
+                raise Problem('请选择有效的书架层板。')
+            item['shelfLevel']=shelf_level
         if template['model'].get('mount') or template['model'].get('wallMounted'):
             candidates=self.store.all(db,'wall') if walls is None else walls
             neighbors=self.store.all(db,'item') if peers is None else peers

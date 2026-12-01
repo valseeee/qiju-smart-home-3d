@@ -74,7 +74,17 @@ export function place(home, type, x, y, rotation=0, id=null, fixedCentre=false) 
     return {x:mx,y:my,wallId:wall.id,roomId:room.id,rotation:(angle+360)%360};
   }
   const levelId = level(type);
+  const moving=home.items.find(i=>i.id===id);
+  const candidate={id,x,y,roomId:roomAt(home,x,y)?.id,shelfLevel:moving?.shelfLevel};
+  const rack=levelId==='surface'?supportBelow(candidate,home):null;
   const peers = home.items.filter(i => i.id !== id && level(types.get(i.typeId)) === levelId)
+    .filter(i=>{
+      if(!rack?.model.shelfHeights || i.shelfLevel===candidate.shelfLevel) return true;
+      if(i.roomId!==candidate.roomId || Math.hypot(i.x-x,i.y-y)>rack.type.width+rack.type.depth) return true;
+      if(supportBelow(i,home)?.id!==rack.id) return true;
+      const a=surfaceHeight(candidate,rack), b=surfaceHeight(i,rack);
+      return a < b+types.get(i.typeId).model.height && b < a+type.model.height;
+    })
     .map(i => ({id:i.id, type:'furniture', x:i.x*SCALE, y:i.y*SCALE, ...bounds(types.get(i.typeId),i.rotation)}));
   const edges = walls(home);
   const proposed = fixedCentre?{x:x*SCALE,y:y*SCALE}:
@@ -106,19 +116,27 @@ export function place(home, type, x, y, rotation=0, id=null, fixedCentre=false) 
   throw Error(fixedCentre?'原位转动空间不足，请先移动物品。':'这里没有足够的房间空间，请换一处布放。');
 }
 
-export function elevation(item, type, home) {
-  if(type.model?.mount)return type.model.sill;
-  if(type.model?.elevation!=null)return type.model.elevation;
-  if(type.model?.layer !== 'surface') return ({ac:1.55,socket:.27,curtain:.16})[type.model?.device] || 0;
-  let top=0;
+export function supportBelow(item, home) {
+  let support=null;
   for (const peer of home.items) {
     if(peer.id===item.id || peer.roomId!==item.roomId) continue;
     const t=home.types.find(t=>t.id===peer.typeId);
     const height=t?.model?.supportHeight??(t?.model?.support?t.model.height:0);
-    if(!height) continue;
+    if(!height || (support && height<=support.height)) continue;
     const a=-peer.rotation*Math.PI/180, dx=item.x-peer.x, dy=item.y-peer.y;
     if(Math.abs(dx*Math.cos(a)-dy*Math.sin(a))<=t.width/2 && Math.abs(dx*Math.sin(a)+dy*Math.cos(a))<=t.depth/2)
-      top=Math.max(top,height);
+      support={id:peer.id,type:t,model:t.model,height};
   }
-  return top;
+  return support;
+}
+
+function surfaceHeight(item,support){
+  return support?.model.shelfHeights?.[item.shelfLevel-1]??support?.height??0;
+}
+
+export function elevation(item, type, home) {
+  if(type.model?.mount)return type.model.sill;
+  if(type.model?.elevation!=null)return type.model.elevation;
+  if(type.model?.layer !== 'surface') return ({ac:1.55,socket:.27,curtain:.16})[type.model?.device] || 0;
+  return surfaceHeight(item,supportBelow(item,home));
 }

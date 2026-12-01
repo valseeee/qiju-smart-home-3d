@@ -21,7 +21,7 @@ def tint(colour, shift):
 
 def board(draw, box, base, rng, vertical=False):
     x,y,w,h=box
-    colour=tint(base,rng.uniform(-9,9))
+    colour=tint(base,rng.uniform(-6,6))
     draw.rectangle((x,y,x+w-1,y+h-1),fill=colour)
     length,breadth=(h,w) if vertical else (w,h)
     for _ in range(round(length*breadth/129)):
@@ -33,7 +33,7 @@ def board(draw, box, base, rng, vertical=False):
             v=b+bend*sin(step*pi/6)
             points.append((x+v,y+u) if vertical else (x+u,y+v))
         draw.line(points,fill=tint(colour,rng.uniform(-16,8)))
-    draw.line([(x,y+h-1),(x+w-1,y+h-1),(x+w-1,y)],fill=tint(colour,-23))
+    draw.line([(x,y+h-1),(x+w-1,y+h-1),(x+w-1,y)],fill=tint(colour,-15))
 
 
 def finish_texture(f):
@@ -83,7 +83,43 @@ def finish_texture(f):
     return image
 
 
+def surface_texture(kind):
+    """Neutral, wrapping detail maps. The renderer supplies each material's colour."""
+    size=256
+    image=Image.new('RGB',(size,size))
+    pixels=image.load()
+    rng=Random('qiju-'+kind)
+    for y in range(size):
+        for x in range(size):
+            u,v=x/size,y/size
+            if kind=='joinery':
+                # Flat-cut grain has broad annual rings with finer fibres laid along them.
+                flow=v*12+.24*sin(2*pi*u)+.13*sin(2*pi*(2*u+v))
+                ring=(.5+.5*cos(2*pi*flow))**6
+                shade=241-21*ring+3*sin(2*pi*(v*92+.42*sin(2*pi*u)))+rng.uniform(-3,3)
+            elif kind=='linen':
+                warp=cos(2*pi*x/4); weft=cos(2*pi*y/4)
+                shade=239+5*warp+4*weft+3*warp*weft+rng.uniform(-3,3)
+            else:
+                shade=244+2*sin(2*pi*(u+v))+2*cos(2*pi*(u*4-v*3))+rng.uniform(-4,4)
+            level=round(max(0,min(255,shade)))
+            pixels[x,y]=(level,level,level)
+    if kind=='glazed-tile':
+        ink=ImageDraw.Draw(image)
+        # Each tile in a 0.64 m repeat measures 8 x 32 cm.
+        for j in range(2):
+            for i in range(8):
+                x,y=i*32,j*128
+                amount=rng.uniform(-6,4)
+                ink.rectangle((x+2,y+2,x+30,y+126),fill=tint((243,243,243),amount))
+                ink.line((x,y+127,x+31,y+127),fill=(194,194,194))
+                ink.line((x+31,y,x+31,y+127),fill=(194,194,194))
+    return image
+
+
 if __name__=='__main__':
     folder=ROOT/'frontend/public/materials'; folder.mkdir(exist_ok=True)
     for finish in json.loads((ROOT/'config/finishes.json').read_text(encoding='utf-8')):
         finish_texture(finish).save(folder/(finish['id']+'.webp'),'WEBP',quality=91,method=6)
+    for kind in ('joinery','linen','glazed-tile'):
+        surface_texture(kind).save(folder/(kind+'.webp'),'WEBP',quality=92,method=6)

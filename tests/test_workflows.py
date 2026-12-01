@@ -168,10 +168,19 @@ class Workflows(unittest.TestCase):
         self.assertEqual(house['scenes'],original['scenes'])
         self.assertEqual(house['env']['updatedAt'],original['env']['updatedAt'])
         self.assertEqual(self.item('sy-cushion')['roomId'],'living')
+        self.assertEqual(self.item('sy-shelf-guides')['shelfLevel'],2)
+        with self.assertRaises(Problem):
+            self.home.save_item({'shelfLevel':9},'sy-shelf-guides')
+        self.home.save_item({'shelfLevel':3},'sy-shelf-guides')
+        saved=next(i for i in self.home.backup.export()['items'] if i['id']=='sy-shelf-guides')
+        self.assertEqual(saved['shelfLevel'],3)
+        self.home.save_item({'shelfLevel':None},'sy-shelf-guides')
+        self.assertNotIn('shelfLevel',self.item('sy-shelf-guides'))
         for room in house['rooms']:
             with self.subTest(room=room['name']):
                 plan=self.home.cleaning.preview({'roomId':room['id'],'robotId':'sy-robot'})
                 self.assertGreater(plan['total'],0)
+                self.assertGreaterEqual(plan['reachable']/plan['total'],.95)
         undo=self.home.backup.preview(undo=True)
         self.home.backup.restore({'previewToken':undo['previewToken']},undo=True)
         restored=self.home.snapshot()
