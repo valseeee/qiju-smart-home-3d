@@ -11,7 +11,7 @@ export function Assistant({home,mutate,run,showScene}){
   useEffect(()=>{let current=true;api('/assistant/suggestions','POST',{sample,offsetMinutes:-new Date().getTimezoneOffset()})
     .then(v=>{if(current)setAdvice(v);}).catch(()=>{});return()=>{current=false;};},[sample,p.suggestions,home.runs[0]?.status,home.runs[0]?.id]);
   return <div className="two assistant-layout"><section className="panel sheet conversation"><div className="sheet-title"><MessageCircle size={22}/><h2>设备对话</h2></div><p className="muted">{context?'当前指代 '+context.name:'说出房间、设备和动作，确认后执行。'}</p>
-    {turns.map((t,i)=><div className="turn" key={i}><b>{t.q}</b><span>{t.a}</span></div>)}
+    <div role="log" aria-label="已执行的对话" aria-live="polite">{turns.map((t,i)=><div className="turn" key={i}><b>{t.q}</b><span><small>管家</small>{t.a}</span></div>)}</div>
     <form className="composer" aria-busy={previewing} onSubmit={async e=>{
       e.preventDefault();
       if(previewing)return;
@@ -21,7 +21,7 @@ export function Assistant({home,mutate,run,showScene}){
       }finally{setPreviewing(false);}
     }}>
       <Field label="中文指令"><textarea rows={2} required onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.nativeEvent.keyCode!==229){e.preventDefault();e.currentTarget.form.requestSubmit();}}} disabled={previewing} maxLength={80} value={text} onChange={e=>{setText(e.target.value);setPlan(null);}} placeholder="把客厅空调调到 26 度"/></Field>
-      <div className="pills">{['把客厅空调调到 26 度','把它关掉','再低一度'].map(s=><button key={s} type="button" disabled={previewing} onClick={()=>{setText(s);setPlan(null);}}>{s}</button>)}</div>
+      <div className="pills" role="group" aria-label="常用指令">{(context?['把它关掉','再低一度']:['把客厅空调调到 26 度','打开客厅主灯']).map(s=><button key={s} type="button" disabled={previewing} onClick={()=>{setText(s);setPlan(null);}}>{s}</button>)}</div>
       <button className="primary" disabled={previewing}>{previewing?'正在解析…':'预览指令'}<Send size={15}/></button></form>
     {plan&&<div className="notice"><b>{plan.name} · {plan.label}</b><p>{word(plan.before)} → {word(plan.value)} {plan.unit}</p><p>{plan.reason}</p><button className="primary" onClick={async()=>{
       const result=await mutate('/language/execute','POST',plan,r=>r.message);
@@ -43,7 +43,8 @@ export function Backup({home,mutate,run}){
     setPending({undo,model:candidate,...change});
   }
   return <div className="two backup-layout"><section className="panel sheet"><div className="sheet-title"><Archive size={23}/><h2>整屋备份</h2></div><p>保存房间、墙体、物品状态、场景、环境样本和管家偏好。</p>
-    <dl className="backup-counts">{[['房间',home.rooms.length],['物品',home.items.length],['场景',home.scenes.length]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <div className="backup-manifest"><dl className="backup-counts">{[['房间',home.rooms.length],['物品',home.items.length],['场景',home.scenes.length]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <div className="manifest-rooms" aria-label="备份包含的房间">{home.rooms.map(r=><span key={r.id}>{r.name}</span>)}</div></div>
     <button className="primary" onClick={()=>run(async()=>download(await api('/backups/export'),'栖居整屋备份.json'))}><ArrowDownToLine size={16}/>下载整屋 JSON</button></section>
     <section className="panel sheet"><div className="sheet-title"><ArchiveRestore size={23}/><h2>恢复户型</h2></div><p className="muted">恢复前可以核对差异，恢复后可回到上一个版本。</p><Field label="选择备份 JSON"><input type="file" accept=".json" onChange={e=>setFile(e.target.files[0]||null)}/></Field>
     <button disabled={!file} onClick={()=>run(async()=>{if(file.size>1046528)throw Error('备份超过 1 MiB');await preview(false);})}>预览恢复</button>

@@ -409,13 +409,17 @@ class Home:
         except Problem as exc:
             step.update(status='failed',message=str(exc))
 
+    @staticmethod
+    def readings(p):
+        return {k:number(p.get(k),lo,hi,label) for k,lo,hi,label in (
+            ('indoor',-20,55,'室温'),('outdoor',-45,60,'室外温度'),
+            ('humidity',0,100,'湿度'),('lux',0,100000,'光照'))}
+
     def build_environment(self,p):
-        env={'id':'env','season':p.get('season'),'updatedAt':time.time(),'decisions':[]}
+        env={'id':'env','season':p.get('season'),'updatedAt':time.time(),'decisions':[],**self.readings(p)}
         if env['season'] not in ('summer','winter','spring','autumn'):
             raise Problem('请选择季节。')
-        for key,lo,hi,label in [('indoor',-20,55,'室温'),('outdoor',-45,60,'室外温度'),
-                                ('humidity',0,100,'湿度'),('lux',0,100000,'光照'),
-                                ('luxThreshold',0,100000,'光照阈值'),('humidityThreshold',0,100,'湿度阈值')]:
+        for key,lo,hi,label in [('luxThreshold',0,100000,'光照阈值'),('humidityThreshold',0,100,'湿度阈值')]:
             env[key]=number(p.get(key),lo,hi,label)
         for key in ('occupied','automatic'):
             if type(p.get(key)) is not bool:
@@ -428,6 +432,10 @@ class Home:
         env=self.build_environment(p)
         with self.lock:
             with s.transaction(write=True) as db:
+                previous=s.get(db,'setting','env')
+                env['updatedAt']=time.time()
+                history=[*previous.get('samples',[]),{'time':previous['updatedAt'],**self.readings(previous)}]
+                env['samples']=[row for row in history if row['time']<=env['updatedAt']][-23:]
                 s.put(db,'setting',env)
                 items=s.all(db,'item')
                 busy=any(r['status']=='running' for r in s.all(db,'scene_run'))

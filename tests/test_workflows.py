@@ -67,6 +67,29 @@ class Workflows(unittest.TestCase):
         self.home.backup.restore({'previewToken':checkpoint['previewToken']},undo=True)
         self.assertEqual(self.item('sofa')['x'],3.75)
 
+    def test_recent_environment_samples_survive_reload_and_backup(self):
+        env=self.home.snapshot()['env']
+        for reading in range(26):
+            self.home.environment({**env,'automatic':False,'indoor':reading})
+        saved=self.home.backup.export()
+        restored=Home(self.store).snapshot()['env']
+        self.assertEqual([row['indoor'] for row in restored['samples']],list(range(2,25)))
+        self.assertEqual(restored['indoor'],25)
+        self.assertEqual(restored['samples'],saved['env']['samples'])
+        broken=copy.deepcopy(saved)
+        broken['env']['samples'][3]['time']=0
+        with self.assertRaises(Problem):
+            self.home.backup.preview(broken)
+        self.assertEqual(self.home.snapshot()['env'],restored)
+        old=copy.deepcopy(saved)
+        del old['env']['samples']
+        preview=self.home.backup.preview(old)
+        self.home.backup.restore({'backup':old,'previewToken':preview['previewToken']})
+        self.assertFalse(self.home.snapshot()['env'].get('samples'))
+        preview=self.home.backup.preview(saved)
+        self.home.backup.restore({'backup':saved,'previewToken':preview['previewToken']})
+        self.assertEqual(self.home.snapshot()['env']['samples'],restored['samples'])
+
     def test_scene_respects_manual_changes_and_cancel_stops_delayed_action(self):
         scene=self.home.scene_config('test-scene',{'name':'延时测试','description':'保护手动操作','condition':'any',
             'steps':[{'type':'lamp','room':'客厅','key':'brightness','value':15,'delay':.4}]})

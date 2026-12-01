@@ -2,7 +2,10 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Brand,Login,Navigation,PageHeading,routes} from './Shell.jsx';
 import Studio from './Studio.jsx';
-import {Inventory,Scenes,Environment,Cleaning,Logs} from './Pages.jsx';
+import Inventory from './Inventory.jsx';
+import Scenes from './Scenes.jsx';
+import Environment from './Environment.jsx';
+import {Cleaning,Logs} from './Pages.jsx';
 import {Assistant,Backup} from './Household.jsx';
 import {Modal,FeedbackContext} from './Common.jsx';
 import {ItemEditor,RoomEditor,SceneEditor,WallEditor,Steps} from './Editors.jsx';
@@ -10,6 +13,7 @@ import {place,turn} from './layout.js';
 import {api} from './api.js';
 import './style.css';
 import './studio.css';
+import './workspaces.css';
 
 const availableView=()=>routes.some(p=>p[0]===location.hash.slice(1))?location.hash.slice(1):'studio';
 function App(){
@@ -63,7 +67,7 @@ function App(){
   const Page={studio:Studio,items:Inventory,scenes:Scenes,environment:Environment,cleaning:Cleaning,assistant:Assistant,logs:Logs,backup:Backup}[tab]||Studio;
   return <FeedbackContext.Provider value={message}><div className="shell"><a className="skip-link" href="#workspace" onClick={e=>{e.preventDefault();document.getElementById('workspace')?.focus();}}>跳到工作区</a>
     <Navigation {...{tab,nav,link}} logout={()=>run(async()=>{await api('/logout','POST',{});signOut();})}/>
-    <main className={'workspace page-'+tab} id="workspace" tabIndex={-1}>{tab!=='studio'&&<PageHeading tab={tab}/>}
+    <main className={'workspace page-'+tab} id="workspace" tabIndex={-1}>{['cleaning','assistant','logs','backup'].includes(tab)&&<PageHeading tab={tab}/>}
       <Page {...props} key={tab==='assistant'||tab==='environment'?tab+(home.backupStatus?.savedAt||''):tab}/>
     </main>
     {dialog?.kind==='room'&&<RoomEditor {...dialog} finishes={home.finishes} {...{mutate,close}} remove={r=>remove('rooms',r.id,r.name)}/>}

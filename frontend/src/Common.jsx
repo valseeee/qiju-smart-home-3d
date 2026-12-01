@@ -1,4 +1,4 @@
-import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
+import React,{createContext,useContext,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AirVent,Blinds,Box,CirclePower,Droplets,LampFloor,Plug,RotateCw,Trash2,SquarePen,Disc3,PanelsTopLeft,DoorOpen,House,MoonStar,Workflow,X} from 'lucide-react';
 import {api,formatTime,word} from './api.js';
 
@@ -14,10 +14,14 @@ export function SceneSymbol({scene}){
 }
 export const FeedbackContext=createContext(null);
 export function Modal({title,close,children,wide=false}){
-  const ref=useRef(null),feedback=useContext(FeedbackContext);
-  useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close();},[]);
-  return <dialog ref={ref} className={wide?'wide':''} onCancel={e=>{e.preventDefault();close();}}>
-    <header><h2>{title}</h2><button className="bare" aria-label="关闭" onClick={close}><X size={19}/></button></header>{children}{feedback?.bad&&<p className="notice danger" role="alert">{feedback.text}</p>}</dialog>;
+  const ref=useRef(null),feedback=useContext(FeedbackContext),titleId=React.useId();
+  useLayoutEffect(()=>{
+    const d=ref.current,trigger=document.activeElement;
+    d.showModal();
+    return ()=>{d.close();if(trigger?.isConnected)trigger.focus({preventScroll:true});};
+  },[]);
+  return <dialog ref={ref} aria-labelledby={titleId} className={wide?'wide':''} onCancel={e=>{e.preventDefault();close();}}>
+    <header><h2 id={titleId}>{title}</h2><button className="bare" aria-label="关闭" onClick={close}><X size={19}/></button></header>{children}{feedback?.bad&&<p className="notice danger" role="alert">{feedback.text}</p>}</dialog>;
 }
 export function Field({label,children,...props}){return <label className="field"><span>{label}</span>{children||<input {...props}/>}</label>;}
 export function Badge({children,good=false}){return <span className={'badge '+(good?'good':'')}>{children}</span>;}
@@ -66,16 +70,25 @@ function Capability({cap,item,command}){
     <label>{cap.label} {cap.unit}<span>{cap.kind==='number'?<input aria-label={cap.label} type="number" required step={cap.step||'any'} value={v} min={cap.min} max={cap.max} onChange={change}/>:
       <select aria-label={cap.label} value={v} onChange={change}>{(cap.values||['true','false']).map((key,i)=><option key={key} value={key}>{cap.labels?.[i]||word(key)}</option>)}</select>}</span></label><button>应用</button></form>;
 }
-export function Inspector({home,item,mutate,edit,remove,rotate}){
+function deviceCommand(mutate,item,key,value){
+  return mutate('/items/'+item.id+'/commands','POST',{key,value,requestId:crypto.randomUUID()},r=>r.message);
+}
+export function PowerSwitch({item,mutate,label='设备电源'}){
+  const [pending,setPending]=useState(false);
+  return <button className={'switch '+(item.state.power?'on':'')} type="button" role="switch" aria-label={label} aria-checked={!!item.state.power} disabled={pending}
+    onClick={async()=>{setPending(true);try{await deviceCommand(mutate,item,'power',!item.state.power);}finally{setPending(false);}}}><i/></button>;
+}
+export function Inspector({home,item,mutate,edit,remove,rotate,inDialog=false}){
   if(!item)return <section className="panel side"><h2>物品详情</h2><p className="muted">点选模型查看属性和设备控制。</p></section>;
   const t=home.types.find(t=>t.id===item.typeId),room=home.rooms.find(r=>r.id===item.roomId);
   const canPower=t.capabilities.some(c=>c.key==='power'),isDevice=t.capabilities.length>0;
-  const command=(key,value)=>mutate('/items/'+item.id+'/commands','POST',{key,value,requestId:crypto.randomUUID()},r=>r.message);
+  const command=(key,value)=>deviceCommand(mutate,item,key,value);
   const last=home.commands.find(c=>c.itemId===item.id);
-  return <section className="panel side"><div className="spread"><h2>{isDevice?'设备控制':'家具详情'}</h2><button className="bare" aria-label="编辑物品" onClick={()=>edit(item)}><SquarePen size={17}/></button></div>
-    <div className="selected-model"><span className="art"><ModelArt type={t}/></span><div><strong>{item.name}</strong><small>{room?.name} · {t.name}</small></div></div>
+  const editButton=<button className="bare" aria-label="编辑物品" onClick={()=>edit(item)}><SquarePen size={17}/></button>;
+  return <section className="panel side">{!inDialog&&<div className="spread"><h2>{isDevice?'设备控制':'家具详情'}</h2>{editButton}</div>}
+    <div className="selected-model"><span className="art"><ModelArt type={t}/></span><div><strong>{inDialog?room?.name:item.name}</strong><small>{inDialog?t.name:room?.name+' · '+t.name}</small></div>{inDialog&&editButton}</div>
     {isDevice&&<div className="spread"><Badge good={item.connection==='online'}>{({online:'在线',offline:'离线',timeout:'超时模拟'})[item.connection]}</Badge><small>{formatTime(item.updatedAt)} 更新</small></div>}
-    {canPower&&<div className="powerrow"><span><CirclePower size={17}/> 电源</span><button className={'switch '+(item.state.power?'on':'')} role="switch" aria-label="设备电源" aria-checked={!!item.state.power} onClick={()=>command('power',!item.state.power)}><i/></button></div>}
+    {canPower&&<div className="powerrow"><span><CirclePower size={17}/> 电源</span><PowerSwitch {...{item,mutate}}/></div>}
     {t.capabilities.filter(c=>c.key!=='power'&&!c.readOnly).map(c=><Capability key={item.id+c.key} cap={c} item={item} command={command}/>)}
     {t.mobile&&<p>剩余电量 <b>{Math.round(item.state.battery)}%</b></p>}
     {!isDevice&&<dl className="spec"><div><dt>占地尺寸</dt><dd>{t.width} × {t.depth} m</dd></div><div><dt>中心位置</dt><dd>{item.x.toFixed(2)}, {item.y.toFixed(2)} m</dd></div><div><dt>朝向</dt><dd>{Number(item.rotation.toFixed(2))}°</dd></div></dl>}

@@ -91,6 +91,17 @@ class Backup:
             raise Problem('备份环境数据无效。')
         env=h.build_environment(raw_env)
         env['updatedAt']=number(raw_env.get('updatedAt',0),0,time.time()+300,'环境采样时间')
+        if 'samples' in raw_env:
+            history=raw_env['samples']
+            if not isinstance(history,list) or len(history)>23:
+                raise Problem('环境历史最多保留 23 次先前采样。')
+            env['samples']=[]
+            last=0
+            for row in history:
+                if not isinstance(row,dict):
+                    raise Problem('环境历史采样无效。')
+                last=number(row.get('time'),last,env['updatedAt'],'历史采样时间')
+                env['samples'].append({'time':last,**h.readings(row)})
         preferences=h.assistant.normalize_profile(payload.get('preferences',{}),by_room.keys())
         return {'rooms':rooms,'walls':walls,'items':items,'scenes':scenes,'env':env,'preferences':preferences}
 

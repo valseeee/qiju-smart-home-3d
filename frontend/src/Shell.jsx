@@ -62,6 +62,6 @@ const descriptions={
   logs:'查看设备命令回执与场景执行过程。',
   backup:'导出整屋配置，或预览并恢复已有备份。'
 };
-export function PageHeading({tab}){
-  return <header className="section-heading"><div><h1>{routes.find(r=>r[0]===tab)?.[1]}</h1><p>{descriptions[tab]}</p></div></header>;
+export function PageHeading({tab,meta,children}){
+  return <header className="section-heading"><div><h1>{routes.find(r=>r[0]===tab)?.[1]}</h1><p>{meta||descriptions[tab]}</p></div>{children&&<div className="heading-actions">{children}</div>}</header>;
 }
