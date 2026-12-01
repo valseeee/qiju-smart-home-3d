@@ -43,6 +43,8 @@ export function Cleaning({home,mutate,run}){
   const [robot,choose]=useState(home.cleaning?.robotId||robots[0]?.id||''),[room,setRoom]=useState(home.rooms.find(r=>r.id==='bedroom')?.id||home.rooms[0]?.id||''),[preview,setPreview]=useState(null);
   const item=robots.find(r=>r.id===robot)||robots[0],task=home.cleaning?.robotId===item?.id?home.cleaning:null;
   const active=['cleaning','paused','returning'].includes(task?.phase),detail=preview||task;
+  const dock=item?.dock||task?.dock;
+  const atDock=!dock||Math.hypot(item.x-dock[0],item.y-dock[1])<=.02;
   return <div className="studio-grid"><section className="panel"><div className="sheet"><h2>清扫路线</h2><p className="muted">橙色为规划路线，绿色为机器人已走轨迹。</p></div><Plan home={home} selected={item?.id} readOnly route={detail}/></section>
     <section className="panel side"><h2>清洁任务</h2>{item?<><Field label="机器人"><select value={item.id} onChange={e=>{choose(e.target.value);setPreview(null);}}>{robots.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
       <Field label="清扫房间"><select value={room} onChange={e=>{setRoom(e.target.value);setPreview(null);}}>{home.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
@@ -50,5 +52,6 @@ export function Cleaning({home,mutate,run}){
       <button disabled={active||!room} onClick={()=>run(async()=>setPreview(await api('/cleaning/preview','POST',{robotId:item.id,roomId:room})))}>预演路线</button>
       {preview&&!active&&<button className="primary" onClick={async()=>{if(await mutate('/cleaning/start','POST',{robotId:item.id,roomId:room,previewToken:preview.previewToken},'已开始清扫'))setPreview(null);}}>开始清扫</button>}</div>
       {detail&&<p className="receipt">{task&&!preview?word(task.phase)+' · 已覆盖 '+task.covered+' / '+task.total+' 格':'规划 '+detail.total+' 格'}<br/>{detail.message}</p>}
-      <div className="toolrow">{(active?(task.phase==='paused'?['resume','return','stop']:['pause','return','stop']):['recharge']).map(a=><button key={a} onClick={()=>mutate('/cleaning/'+a,'POST',{robotId:item.id})}>{({pause:'暂停',resume:'继续',return:'回座',stop:'结束',recharge:'回座后充满'})[a]}</button>)}</div></>:<p className="muted">先从模型库布放扫地机器人。</p>}</section></div>;
+      <div className="toolrow">{(active?(task.phase==='paused'?['resume','return','stop']:['pause','return','stop']):[]).map(a=><button key={a} onClick={()=>mutate('/cleaning/'+a,'POST',{robotId:item.id})}>{({pause:'暂停',resume:'继续',return:'回座',stop:'结束'})[a]}</button>)}
+        {!active&&<button disabled={item.connection!=='online'} onClick={()=>mutate('/cleaning/'+(atDock?'recharge':'return'),'POST',{robotId:item.id},atDock?'已充满电':'已开始返航')}>{atDock?'回座后充满':'返回充电座'}</button>}</div></>:<p className="muted">先从模型库布放扫地机器人。</p>}</section></div>;
 }

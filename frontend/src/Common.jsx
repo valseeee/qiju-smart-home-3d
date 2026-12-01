@@ -17,27 +17,48 @@ export function Modal({title,close,children,wide=false}){
 export function Field({label,children,...props}){return <label className="field"><span>{label}</span>{children||<input {...props}/>}</label>;}
 export function Badge({children,good=false}){return <span className={'badge '+(good?'good':'')}>{children}</span>;}
 export function dataOf(e){e.preventDefault();return Object.fromEntries(new FormData(e.currentTarget));}
-export function History({id,updated}) {
-  const [rows,setRows]=useState([]);
-  useEffect(()=>{let alive=true;setRows([]);api('/items/'+id+'/history').then(v=>{if(alive)setRows(v);}).catch(()=>{});
-    return ()=>{alive=false;};},[id,updated]);
-  if(!rows.length)return <p className="muted">尚无状态采样。</p>;
-  const last=rows[rows.length-1], key=Object.keys(last.state).find(k=>typeof last.state[k]==='number')||Object.keys(last.state)[0];
-  if(!key)return null;
-  const pts=rows.slice(-24).map(r=>Number(r.state[key])).filter(Number.isFinite);
-  if(!pts.length)return null;
-  const min=Math.min(...pts),max=Math.max(...pts), y=n=>39-30*(n-min)/Math.max(1,max-min);
-  const xy=pts.map((n,i)=>[(pts.length===1?120:5+230*i/(pts.length-1)),y(n)]);
-  return <div className="history"><div className="spread"><small>状态历史 · {({brightness:'亮度',target_temp:'温度',position:'开合度',battery:'电量',power:'电源'})[key]||key}</small><b>{pts.at(-1)}</b></div>
-    <svg viewBox="0 0 240 46" aria-label="最近状态曲线"><path d="M4 10H237 M4 38H237" stroke="#d8e3db" strokeDasharray="3 4"/><polyline fill="none" stroke="#318675" strokeWidth="2.5" points={xy.map(p=>p.join(',')).join(' ')}/>
-    {xy.map(([x,cy],i)=><circle key={i} cx={x} cy={cy} r="2.7" fill="#318675"/>)}</svg></div>;
+export function History({id,updated,restored,type}) {
+  const caps=type.capabilities;
+  const [metric,setMetric]=useState((caps.find(c=>c.kind==='number')||caps[0]).key);
+  const [rows,setRows]=useState(null),[error,setError]=useState(''),[attempt,retry]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    api('/items/'+id+'/history').then(data=>{if(active){setRows(data);setError('');}})
+      .catch(()=>{if(active)setError('历史记录加载失败');});
+    return ()=>{active=false;};
+  },[id,updated,restored,attempt]);
+  if(error)return <div className="history"><small role="status">{error}</small> <button className="text" onClick={()=>retry(n=>n+1)}>重试</button></div>;
+  if(!rows)return <p className="muted">正在读取状态记录…</p>;
+
+  const cap=caps.find(c=>c.key===metric)||caps[0];
+  const samples=rows.filter(r=>r.state[cap.key]!=null).sort((a,b)=>a.time-b.time).slice(-24);
+  const options=cap.kind==='boolean'?[false,true]:cap.values;
+  const values=samples.map(r=>options?options.indexOf(r.state[cap.key]):r.state[cap.key]);
+  const display=value=>cap.kind==='choice'?(cap.labels?.[cap.values.indexOf(value)]||word(value)):word(value);
+  const first=samples[0], last=samples.at(-1);
+  const low=options?0:Math.min(...values), high=options?options.length-1:Math.max(...values);
+  const points=samples.map((r,i)=>({
+    x:last.time===first.time?120:5+230*(r.time-first.time)/(last.time-first.time),
+    y:high===low?23:39-30*(values[i]-low)/(high-low)
+  }));
+  const path=points.map(({x,y},i)=>i===0?'M'+x+' '+y:options?'H'+x+'V'+y:'L'+x+' '+y).join(' ');
+  return <section className="history" aria-label="状态历史">
+    <div className="history-head"><small>状态历史</small><select aria-label="历史指标" value={cap.key} onChange={e=>setMetric(e.target.value)}>
+      {caps.map(c=><option key={c.key} value={c.key}>{c.label}</option>)}</select>
+      {last&&<b>{display(last.state[cap.key])}{cap.unit||''}</b>}</div>
+    {last?<><svg viewBox="0 0 240 46" role="img" aria-label={cap.label+'历史曲线'}><path d="M4 10H237 M4 38H237" stroke="#d8e3db" strokeDasharray="3 4"/>
+      <path d={path} fill="none" stroke="#318675" strokeWidth="2.5"/>
+      {points.map(({x,y},i)=><circle key={i} cx={x} cy={y} r="2.6" fill="#318675"><title>{new Date(samples[i].time*1000).toLocaleString('zh-CN')} · {display(samples[i].state[cap.key])}{cap.unit||''}</title></circle>)}</svg>
+      <div className="history-times"><span>{formatTime(first.time)}</span><span>{samples.length} 次采样</span>{first.time!==last.time&&<span>{formatTime(last.time)}</span>}</div></>:
+      <p className="muted">此指标尚无采样。</p>}
+  </section>;
 }
 function Capability({cap,item,command}){
   const [v,set]=useState(String(item.state[cap.key]??cap.initial)), [dirty,setDirty]=useState(false);
   useEffect(()=>{if(!dirty)set(String(item.state[cap.key]??cap.initial));},[item.state[cap.key],dirty]);
   const change=e=>{set(e.target.value);setDirty(true);};
   return <form className="cap" onSubmit={async e=>{e.preventDefault();const r=await command(cap.key,cap.kind==='number'?Number(v):cap.kind==='boolean'?v==='true':v);if(r?.status==='success')setDirty(false);}}>
-    <label>{cap.label} {cap.unit}<span>{cap.kind==='number'?<input aria-label={cap.label} type="number" required value={v} min={cap.min} max={cap.max} onChange={change}/>:
+    <label>{cap.label} {cap.unit}<span>{cap.kind==='number'?<input aria-label={cap.label} type="number" required step={cap.step||'any'} value={v} min={cap.min} max={cap.max} onChange={change}/>:
       <select aria-label={cap.label} value={v} onChange={change}>{(cap.values||['true','false']).map((key,i)=><option key={key} value={key}>{cap.labels?.[i]||word(key)}</option>)}</select>}</span></label><button>应用</button></form>;
 }
 export function Inspector({home,item,mutate,edit,remove,rotate}){
@@ -54,7 +75,7 @@ export function Inspector({home,item,mutate,edit,remove,rotate}){
     {t.mobile&&<p>剩余电量 <b>{Math.round(item.state.battery)}%</b></p>}
     {!isDevice&&<dl className="spec"><div><dt>占地尺寸</dt><dd>{t.width} × {t.depth} m</dd></div><div><dt>中心位置</dt><dd>{item.x.toFixed(2)}, {item.y.toFixed(2)} m</dd></div><div><dt>朝向</dt><dd>{Number(item.rotation.toFixed(2))}°</dd></div></dl>}
     {last&&<p className="receipt">{word(last.status)} · {last.message}</p>}
-    {isDevice&&<History id={item.id} updated={item.updatedAt}/>}
+    {isDevice&&<History key={item.id} id={item.id} updated={item.updatedAt} restored={home.backupStatus?.savedAt} type={t}/>}
     <div className="toolrow"><button disabled={!!t.model?.mount} title={t.model?.mount?'门窗随墙段确定朝向':undefined} onClick={()=>rotate(item)}><RotateCw size={15}/> 旋转</button><button className="bare danger" onClick={()=>remove(item)}><Trash2 size={15}/> 移除</button></div>
   </section>;
 }

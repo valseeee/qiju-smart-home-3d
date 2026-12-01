@@ -55,8 +55,7 @@ class Cleaning:
         items=s.all(db,'item')
         for item in items:
             type_=self.home.types[item['typeId']]
-            if (item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall')
-                    and (not type_['capabilities'] or type_.get('mobile'))):
+            if item['id']!=ident and type_.get('model',{}).get('layer') not in ('floor','surface','wall'):
                 obstacles.append([item['x'],item['y'],item['rotation'],type_['width'],type_['depth']])
         return rooms,walkable_walls(walls,items,self.home.types),obstacles
 
@@ -113,6 +112,13 @@ class Cleaning:
         with self.home.lock,s.transaction(write=True) as db:
             robot=self.robot(db,payload.get('robotId'))
             task=self.current(db)
+            if action=='return' and (not task or task['robotId']!=robot['id']):
+                if task and task['phase'] in ACTIVE:
+                    raise Problem('另一台机器人正在执行任务，请等待它结束。',409)
+                if 'dock' not in robot:
+                    raise Problem('此机器人尚无离座记录。',409)
+                task={'id':'current','robotId':robot['id'],'roomId':robot['roomId'],'dock':robot['dock'],
+                      'goals':[],'coveredCells':[],'covered':0,'total':0,'trace':[]}
             if action=='recharge':
                 if self.is_reserved(db,robot['id']):
                     raise Problem('结束当前任务后才能充电。',409)
@@ -191,6 +197,7 @@ class Cleaning:
         if next_index==len(task['route'])-1:
             self.stop(db,task,task['finish'])
             return False
+        s.add_log(db,pose)
         if next_index>=task['cleanEnd']:
             task.update(phase='returning',message=MESSAGES['returning'])
         s.put(db,'cleaning',task)

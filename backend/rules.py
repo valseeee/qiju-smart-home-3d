@@ -15,14 +15,17 @@ def action(item,key,value,reason,delay=0):
     return {'itemId':item['id'],'name':item['name'],'key':key,'value':value,
             'reason':reason,'delay':delay,'status':'pending'}
 
-def skipped(item, reason):
-    return {**action(item,'',None,reason),'status':'skipped','message':reason}
+def skipped(item, reason, blocked_by=None):
+    step={**action(item,'',None,reason),'status':'skipped','message':reason}
+    if blocked_by:
+        step['blockedBy']=blocked_by
+    return step
 
 def comfort(item, env, delay=0):
     indoor,outdoor,humidity = (env[k] for k in ('indoor','outdoor','humidity'))
     season=env['season']
     if time.time()-env['updatedAt']>900:
-        return [skipped(item,'环境读数超过 15 分钟，请先更新环境样本。')]
+        return [skipped(item,'环境读数超过 15 分钟，请先更新环境样本。','stale_sample')]
     if season in {'spring','autumn'}:
         reason='春秋过渡季优先建议自然通风。'
         return [action(item,'power',False,reason,delay)] if item['state']['power'] else [skipped(item,reason)]
@@ -53,7 +56,7 @@ def plan_scene(scene,items,rooms,env):
         targets=[i for i in items if i['typeId']==rule['type'] and
                  (not rule['room'] or room_names[i['roomId']]==rule['room'])]
         if not targets:
-            steps.append(skipped({'id':'','name':rule['room'] or rule['type']},'找不到匹配的设备。'))
+            steps.append(skipped({'id':'','name':rule['room'] or rule['type']},'找不到匹配的设备。','missing_device'))
         for item in targets:
             if rule['key']=='comfort':
                 planned=comfort(item,env,rule['delay'])
@@ -71,7 +74,7 @@ def plan_scene(scene,items,rooms,env):
 def plan_environment(items,env):
     results=[]
     for item in items:
-        kind=item['typeId']
+        kind='lamp' if 'brightness' in item['state'] and 'power' in item['state'] else item['typeId']
         if kind not in {'lamp','ac','dehumidifier'}:
             continue
         if item['holdUntil']>time.time():

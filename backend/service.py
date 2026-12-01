@@ -362,8 +362,15 @@ class Home:
                     self._execute(step,run['id']+'-'+str(idx),'scene',run['startedAt'])
                     with s.transaction(write=True) as db:
                         s.put(db,'scene_run',run)
-            issues=any(step['status'] in {'failed','timeout'} or step.get('protected') for step in run['steps'])
-            run['status']='partial' if issues else 'success'
+            steps=run['steps']
+            if all(step.get('blockedBy') for step in steps):
+                run['status']='skipped'
+            elif all(step['status'] in {'failed','timeout'} for step in steps):
+                run['status']='failed'
+            elif any(step.get('blockedBy') or step.get('protected') or step['status'] in {'failed','timeout'} for step in steps):
+                run['status']='partial'
+            else:
+                run['status']='success'
         finally:
             with self.lock:
                 self.scene_events.pop(run['id'],None)

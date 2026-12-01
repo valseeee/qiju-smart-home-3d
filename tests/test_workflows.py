@@ -157,6 +157,47 @@ class Workflows(unittest.TestCase):
         self.home.backup.restore({'backup':backup,'previewToken':preview['previewToken']})
         self.assertEqual(self.item('light')['roomId'],'study')
 
+    def test_robot_avoids_floor_devices_and_can_return_after_restoring(self):
+        from backend.route import Grid
+        cleaner=self.home.cleaning
+        with self.store.transaction(write=True) as db:
+            robot=self.store.get(db,'item','cleaner')
+            dock=[robot['x'],robot['y']]
+            geom=cleaner.geometry(db,'cleaner')
+            grid=Grid(geom)
+            for ident in ['light','dry']:
+                obstacle=self.store.get(db,'item',ident)
+                self.assertFalse(grid.free((obstacle['x'],obstacle['y'])))
+                self.assertIn([obstacle['x'],obstacle['y'],obstacle['rotation'],
+                               self.home.types[obstacle['typeId']]['width'],self.home.types[obstacle['typeId']]['depth']],geom[2])
+            route=cleaner.plan(db,{'robotId':'cleaner','roomId':'living'})['route']
+            x,y=next(p for p in route if list(p)!=dock)
+            robot.update(dock=dock,x=x,y=y)
+            self.store.put(db,'item',robot)
+        with patch.object(cleaner,'launch'):
+            cleaner.control('return',{'robotId':'cleaner'})
+        with self.store.transaction(write=True) as db:
+            task=cleaner.current(db)
+            self.assertEqual(task['phase'],'returning')
+            while cleaner.tick(db,task):
+                pass
+            self.assertEqual(cleaner.current(db)['phase'],'returned')
+        cleaner.control('recharge',{'robotId':'cleaner'})
+        self.assertEqual(self.item('cleaner')['state']['battery'],100)
+
+    def test_scene_results_distinguish_missing_targets_and_successful_steps(self):
+        rule={'type':'lamp','room':'玄关','key':'power','value':True,'delay':0}
+        scene={'name':'照明检查','description':'检查有无可执行的设备','condition':'any','steps':[rule]}
+        self.home.scene_config('check',scene)
+        run=self.completed(self.home.start_scene('check')['id'])
+        self.assertEqual(run['status'],'skipped')
+        self.assertEqual(run['steps'][0]['blockedBy'],'missing_device')
+        self.home.scene_config('check',{**scene,'steps':[rule,{**rule,'room':'客厅'}]})
+        self.assertEqual(self.completed(self.home.start_scene('check')['id'])['status'],'partial')
+        self.home.save_item({'connection':'timeout'},'light')
+        self.home.scene_config('check',{**scene,'steps':[{**rule,'room':'客厅'}]})
+        self.assertEqual(self.completed(self.home.start_scene('check')['id'])['status'],'failed')
+
     def test_room_rename_keeps_scene_targets_and_rejects_orphaned_items(self):
         self.home.room({'name':'起居室'},'living')
         plan=self.home.scene_preview('home')

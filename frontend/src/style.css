@@ -8,3 +8,7 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 .library.dragging{opacity:0;pointer-events:none}
+.history-head,.history-times{display:flex;align-items:center;gap:7px}
+.history-head select{min-height:28px;font-size:12px;padding:3px 5px;max-width:52%}
+.history-head b{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.history-times{justify-content:space-between;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}

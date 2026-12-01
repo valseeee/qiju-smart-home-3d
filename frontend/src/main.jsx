@@ -82,7 +82,7 @@ function App(){
     {dialog?.kind==='item'&&<ItemEditor {...dialog} {...{home,mutate,close,onSelect:select}}/>}
     {dialog?.kind==='scene'&&<SceneEditor {...dialog} {...{home,mutate,close}}/>}
     {dialog?.kind==='delete'&&<Modal title={'移除'+dialog.name} close={close}><p>确认从户型中移除「{dialog.name}」？</p><footer><button onClick={close}>取消</button><button className="danger" onClick={async()=>{if(await mutate('/'+dialog.group+'/'+dialog.id,'DELETE',undefined,'已移除'))close();}}>确认移除</button></footer></Modal>}
-    {dialog?.kind==='forecast'&&<Modal title={dialog.forecast.scene.name} wide close={close}><p>{dialog.forecast.scene.description}</p><Steps steps={dialog.forecast.steps}/><footer><button onClick={()=>showScene(dialog.forecast.scene)}>刷新预演</button><button className="primary" onClick={async()=>{
+    {dialog?.kind==='forecast'&&<Modal title={dialog.forecast.scene.name} wide close={close}><p>{dialog.forecast.scene.description}</p><Steps steps={dialog.forecast.steps}/><footer>{dialog.forecast.steps.some(s=>s.blockedBy==='stale_sample')&&<button onClick={()=>nav('environment')}>更新环境样本</button>}<button onClick={()=>showScene(dialog.forecast.scene)}>刷新预演</button><button className="primary" onClick={async()=>{
       const f=dialog.forecast;if(await mutate('/scenes/'+f.scene.id+'/runs','POST',{previewToken:f.previewToken},'场景已启动')){close();nav('scenes');}}}>启动场景</button></footer></Modal>}
     {message&&!dialog&&<div className={'toast '+(message.bad?'bad':'')} role="status">{message.text}</div>}
   </div></FeedbackContext.Provider>;
