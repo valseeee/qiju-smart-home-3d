@@ -7,7 +7,8 @@ from .backup import Backup
 from .cleaning import Cleaning
 from .route import contains, fingerprint
 from .control import Control, Problem, number, text
-from .rules import plan_environment, plan_scene
+from .rules import plan_environment, plan_scene, UnrecognizedInstruction
+from . import local_language
 from .openings import attach
 from .storage import read_config
 
@@ -394,6 +395,26 @@ class Home:
         return env
 
     def language(self,p,execute=False):
+        try:
+            return self._language(p,execute)
+        except UnrecognizedInstruction as error:
+            if execute:
+                raise
+            # The model only proposes a preview. Network inference runs outside the household lock.
+            original=p['query'].strip()
+            canonical=local_language.normalize(original)
+            if not canonical:
+                raise
+            try:
+                step=self._language({**p,'query':canonical},False)
+            except Problem:
+                raise error from None
+            if not local_language.matches_request(original,canonical,step,self.types[step['typeId']]):
+                raise error
+            step['reason']=f'本地模型将原话理解为「{canonical}」。{step["reason"]}'
+            return step
+
+    def _language(self,p,execute):
         query=text(p.get('query'),'中文指令',80)
         with self.lock:
             s=self.store
@@ -409,7 +430,7 @@ class Home:
                 item=s.get(db,'item',step['itemId'])
                 cap=self.control.validate(item['typeId'],step['key'],step['value'])
                 room=s.get(db,'room',item['roomId'])
-            step.update(query=query,label=cap['label'],unit=cap.get('unit',''),room=room['name'],
+            step.update(query=query,typeId=item['typeId'],label=cap['label'],unit=cap.get('unit',''),room=room['name'],
                         contextId=p.get('contextId') if isinstance(p.get('contextId'),str) else None,
                         before=item['state'].get(step['key']),connection=item['connection'])
             if execute:

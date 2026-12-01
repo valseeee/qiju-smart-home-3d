@@ -5,18 +5,27 @@ import {api,download,formatTime,word} from './api.js';
 export function Assistant({home,mutate,run,showScene}){
   const [text,setText]=useState(''),[plan,setPlan]=useState(null),[context,setContext]=useState(null),[turns,setTurns]=useState([]);
   const [sample,setSample]=useState(false),[advice,setAdvice]=useState(null);
+  const [previewing,setPreviewing]=useState(false);
   const p=home.preferences;
   useEffect(()=>{let current=true;api('/assistant/suggestions','POST',{sample,offsetMinutes:-new Date().getTimezoneOffset()})
     .then(v=>{if(current)setAdvice(v);}).catch(()=>{});return()=>{current=false;};},[sample,p.suggestions,home.runs[0]?.status,home.runs[0]?.id]);
   return <div className="two"><section className="panel sheet"><h2>设备对话</h2><p className="muted">{context?'当前指代 '+context.name:'说出房间、设备和动作，确认后执行。'}</p>
     {turns.map((t,i)=><div className="turn" key={i}><b>{t.q}</b><span>{t.a}</span></div>)}
-    <form onSubmit={e=>{e.preventDefault();run(async()=>{const v=await api('/language/preview','POST',{query:text,contextId:context?.id});setPlan({...v,requestId:crypto.randomUUID()});});}}>
-      <Field label="中文指令"><input required maxLength={80} value={text} onChange={e=>{setText(e.target.value);setPlan(null);}} placeholder="把客厅空调调到 26 度"/></Field>
-      <div className="pills">{['把客厅空调调到 26 度','把它关掉','再低一度'].map(s=><button key={s} type="button" onClick={()=>{setText(s);setPlan(null);}}>{s}</button>)}</div><button className="primary">预览指令</button></form>
+    <form aria-busy={previewing} onSubmit={async e=>{
+      e.preventDefault();
+      if(previewing)return;
+      setPreviewing(true);setPlan(null);
+      try{const v=await run(()=>api('/language/preview','POST',{query:text,contextId:context?.id}));
+        if(v)setPlan({...v,requestId:crypto.randomUUID()});
+      }finally{setPreviewing(false);}
+    }}>
+      <Field label="中文指令"><input required disabled={previewing} maxLength={80} value={text} onChange={e=>{setText(e.target.value);setPlan(null);}} placeholder="把客厅空调调到 26 度"/></Field>
+      <div className="pills">{['把客厅空调调到 26 度','把它关掉','再低一度'].map(s=><button key={s} type="button" disabled={previewing} onClick={()=>{setText(s);setPlan(null);}}>{s}</button>)}</div>
+      <button className="primary" disabled={previewing}>{previewing?'正在解析…':'预览指令'}</button></form>
     {plan&&<div className="notice"><b>{plan.name} · {plan.label}</b><p>{word(plan.before)} → {word(plan.value)} {plan.unit}</p><p>{plan.reason}</p><button className="primary" onClick={async()=>{
       const result=await mutate('/language/execute','POST',plan,r=>r.message);
       if(result){if(result.status==='success')setContext({id:plan.itemId,name:plan.name});setTurns(ts=>[...ts.slice(-7),{q:text,a:plan.name+' · '+word(plan.value)+' · '+result.message}]);setPlan(null);setText('');}}}>确认执行</button></div>}
-    {turns.length>0&&<button className="text" onClick={()=>{setContext(null);setTurns([]);setPlan(null);setText('');}}>清空对话</button>}</section>
+    {turns.length>0&&<button className="text" disabled={previewing} onClick={()=>{setContext(null);setTurns([]);setPlan(null);setText('');}}>清空对话</button>}</section>
     <aside><section className="panel sheet"><h2>我的偏好</h2><form onSubmit={e=>{const f=dataOf(e);mutate('/assistant/preferences','PUT',{roomId:f.roomId||null,brightness:f.brightness===''?null:Number(f.brightness),temperature:f.temperature===''?null:Number(f.temperature),suggestions:f.suggestions==='on'},'偏好已保存');}}>
       <Field label="默认房间"><select name="roomId" defaultValue={p.roomId||''}><option value="">未设置</option>{home.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
       <div className="fields"><Field label="亮度偏好 %" type="number" min="1" max="100" name="brightness" defaultValue={p.brightness??''}/><Field label="温度偏好 °C" type="number" min="16" max="30" name="temperature" defaultValue={p.temperature??''}/></div>

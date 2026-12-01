@@ -4,6 +4,13 @@ import time
 import unicodedata
 from .control import Problem
 
+DEVICE_ALIASES = {'lamp': {'灯', '灯光', '照明'}, 'ac': {'空调'}, 'curtain': {'窗帘'},
+                  'socket': {'插座'}, 'dehumidifier': {'除湿机'}}
+
+
+class UnrecognizedInstruction(Problem):
+    """The wording may be paraphrased before normal capability validation."""
+
 def action(item,key,value,reason,delay=0):
     return {'itemId':item['id'],'name':item['name'],'key':key,'value':value,
             'reason':reason,'delay':delay,'status':'pending'}
@@ -107,7 +114,7 @@ def parse_language(query,items,types,rooms,preferred_room=None):
     else:
         match=re.fullmatch(r'(.+?)(?:的)?(温度|亮度|开合度)?(?:调到|设为|设置为)(\d{1,3}(?:\.\d+)?)(度|℃|°C|%|档)?',phrase)
         if not match:
-            raise Problem('请提供一个明确动作，例如「把客厅空调调到 26 度」或「打开书房台灯」。')
+            raise UnrecognizedInstruction('请提供一个明确动作，例如「把客厅空调调到 26 度」或「打开书房台灯」。')
         name,label,raw,unit=match.groups()
         label=label or ('温度' if unit in ('度','℃','°C') else None)
         if label is None:
@@ -116,13 +123,11 @@ def parse_language(query,items,types,rooms,preferred_room=None):
         if key is None:
             raise Problem('请指明设定温度、亮度或开合度。')
         value=float(raw) if '.' in raw else int(raw)
-    aliases={'lamp':{'灯','灯光','照明'},'ac':{'空调'},'curtain':{'窗帘'},
-             'socket':{'插座'},'dehumidifier':{'除湿机'}}
     candidates=[]
     for item in items:
         if room and room['id']!=item['roomId']:
             continue
-        names={clean(item['name']),clean(types[item['typeId']]['name']),*aliases.get(item['typeId'],set())}
+        names={clean(item['name']),clean(types[item['typeId']]['name']),*DEVICE_ALIASES.get(item['typeId'],set())}
         if room and clean(item['name']).startswith(clean(room['name'])):
             names.add(clean(item['name'])[len(clean(room['name'])):])
         if name in names:

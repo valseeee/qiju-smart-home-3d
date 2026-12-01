@@ -1,4 +1,5 @@
 /data/
+/交付/*.zip
 __pycache__/
 *.pyc
 .env

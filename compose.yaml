@@ -31,6 +31,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
+  language:
+    profiles: ["ai"]
+    image: ollama/ollama:0.11.10
+    environment:
+      QIJU_OLLAMA_MODEL: ${QIJU_OLLAMA_MODEL-qwen2.5:0.5b}
+    volumes: [language_models:/root/.ollama]
+    healthcheck:
+      test: ["CMD","ollama","list"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
   app:
     <<: *service
     build: .
@@ -44,6 +55,8 @@ services:
       POSTGRES_PASSWORD_FILE: /run/qiju/database
       QIJU_PASSWORD_FILE: /run/qiju/admin
       QIJU_SIMULATOR_URL: http://simulator:8766
+      QIJU_OLLAMA_URL: ${QIJU_OLLAMA_URL:-http://language:11434}
+      QIJU_OLLAMA_MODEL: ${QIJU_OLLAMA_MODEL-qwen2.5:0.5b}
       QIJU_SEED: ${QIJU_SEED:-demo}
     volumes: [credentials:/run/qiju:ro]
     ports: ["127.0.0.1:${QIJU_PORT:-8765}:8765"]
@@ -55,3 +68,4 @@ services:
 volumes:
   household:
   credentials:
+  language_models:

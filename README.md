@@ -21,6 +21,7 @@ docker compose exec -T app python -c "from backend.settings import secret; print
 | 暂停栖居 / 恢复 | `docker compose stop` / `docker compose start` |
 | 运行后端回归 | `docker compose exec -T app python -m unittest discover -s tests -v` |
 | 启动独立空白家 | `start.cmd --blank` 或 `sh start.sh --blank`，端口 8767 |
+| 启用本地口语模型 | `start.cmd --ai` 或 `sh start.sh --ai`，首次会下载 Ollama 镜像和模型 |
 | 停止空白家 | `docker compose -p qiju-blank stop` |
 
 默认 Compose 项目名为 `qiju`。应用端口只绑定本机，数据库和设备模拟器只在项目内部网络提供服务。需要换端口时先设置环境变量 `QIJU_PORT`。数据卷 `qiju_household` 保存 PostgreSQL，`qiju_credentials` 保存本次部署使用的口令。
@@ -30,6 +31,7 @@ docker compose exec -T app python -c "from backend.settings import secret; print
 - **空间建模**　打开模型库选择家具，将其放到地面。点选模型后可以旋转、移动、编辑或移除。绘墙时依次点两个端点，Home3D 执行端点吸附。门窗贴墙布置，点击平面图上的墙段可调整端点，附着的门窗随墙移动。用空间导航聚焦房间，右侧按钮切换轴测、俯视、完整墙高与设备状态图层。平面图支持拖放。通过“物品与设备 → 添加”可以直接输入精确坐标。
 - **设备与场景**　选择灯、窗帘或空调查看能力、回执及状态曲线。灯光亮度、色温、窗帘开合和空调状态联动三维模型。“自动化场景”支持预览、条件、延时、动态温控、执行反馈和终止。通过环境页面调整实时样本与阈值。
 - **清洁与管家**　为扫地机器人选择目标房间并预演路线，运行中可暂停、返航。智能管家支持中文设备指令、上下文追问、偏好和有日期依据的习惯建议。
+- **口语指令**　常规指令由本地规则解析。启用可选的 `ai` 服务后，可以尝试“麻烦把客厅主灯点亮一下”。工作台显示模型理解的命令、设备与参数，确认后才会执行。模型离线时，普通指令和上下文控制仍可用。默认模型为 `qwen2.5:0.5b`，可通过 `QIJU_OLLAMA_MODEL` 指定。已有本机 Ollama 的 Docker Desktop 用户也可在环境变量中将 `QIJU_OLLAMA_URL` 设置为 `http://host.docker.internal:11434`。
 - **数据**　物品清单支持筛选及 JSON 导入导出。整屋备份支持差异预览、原子替换和回退。可在旧版界面导出整屋 JSON 后到新版恢复。整库迁移工具 `python -m backend.migrate_sqlite <旧库路径>` 还可转移历史记录，目标为新建的空 PostgreSQL 数据库，连接配置同应用。
 
 ## 技术与代码

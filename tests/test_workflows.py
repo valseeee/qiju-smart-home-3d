@@ -82,6 +82,25 @@ class Workflows(unittest.TestCase):
         time.sleep(.45)
         self.assertEqual(self.item('light')['state']['brightness'],55)
 
+    def test_local_model_only_proposes_validated_commands(self):
+        query='麻烦把客厅主灯点亮一下'
+        with patch('backend.local_language.normalize',return_value='打开客厅主灯') as model:
+            plan=self.home.language({'query':query})
+            self.assertEqual((plan['itemId'],plan['key'],plan['value']),('light','power',True))
+            self.assertIn('本地模型',plan['reason'])
+            self.assertFalse(self.home.snapshot()['commands'])
+            result=self.home.language({**plan,'requestId':'local-model-confirmed'},execute=True)
+            self.assertEqual(result['status'],'success')
+            model.assert_called_once_with(query)
+        for original,incorrect in [(query,'打开卧室空调'),('麻烦让客厅主灯的亮度变成35%','把客厅主灯亮度调到75%')]:
+            with patch('backend.local_language.normalize',return_value=incorrect), self.assertRaises(Problem):
+                self.home.language({'query':original})
+        with patch('backend.local_language.normalize',return_value=None) as unavailable:
+            self.assertEqual(self.home.language({'query':'关闭客厅主灯'})['value'],False)
+            unavailable.assert_not_called()
+            with self.assertRaises(Problem):
+                self.home.language({'query':query})
+
     def test_followup_uses_current_state_and_exact_retries_are_idempotent(self):
         self.home.assistant.save_profile({'roomId':'living','brightness':42,'temperature':25})
         specific=self.home.language({'query':'把客厅灯亮度调到我的偏好'})
