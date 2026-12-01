@@ -100,7 +100,7 @@ function Wall({wall,openings,low,room,rooms,counters}){
   piece(from,len,0,height);
   return <group userData={{wallId:wall.id}} position={[x1,0,y1]} rotation={[0,-Math.atan2(y2-y1,x2-x1),0]}>{solids}</group>;
 }
-export default function Architecture({home,focus,low}){
+export default function Architecture({home,focus,low,inside=false}){
   const room=home.rooms.find(r=>r.id===focus);
   const base=room||{x:0,y:0,width:12,depth:8};
   const walls=home.walls.map(w=>clipWall(w,room)).filter(Boolean);
@@ -120,7 +120,9 @@ export default function Architecture({home,focus,low}){
     {(room?[room]:home.rooms).map(r=>{
       const finish=roomFinish(r,home.finishes);
       return <group key={r.id}><Slab p={[r.x+r.width/2,-.055,r.y+r.depth/2]} size={[r.width,.095,r.depth]} color={finish.base}/>
-        <RoomFloor room={r} finish={finish}/></group>;
+        <RoomFloor room={r} finish={finish}/>
+        {inside&&<mesh position={[r.x+r.width/2,2.48,r.y+r.depth/2]} rotation={[Math.PI/2,0,0]} castShadow receiveShadow>
+          <planeGeometry args={[r.width,r.depth]}/><meshStandardMaterial color="#eeeae0" roughness={.94}/></mesh>}</group>;
     })}
     {walls.map(w=><Wall key={w.id} wall={w} low={low} room={room} rooms={room?[room]:home.rooms} counters={counters}
       openings={(attached.get(w.id)||[]).sort((a,b)=>a.item.wallT-b.item.wallT)}/>)}</group>;

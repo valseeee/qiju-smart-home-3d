@@ -414,6 +414,7 @@
     "capabilities": [],
     "model": {
       "asset": "pottedPlant",
+      "source": "qiju",
       "height": 1.15
     }
   },
@@ -428,6 +429,7 @@
     "capabilities": [],
     "model": {
       "asset": "plantSmall1",
+      "source": "qiju",
       "height": 0.36,
       "layer": "surface"
     }
@@ -443,6 +445,7 @@
     "capabilities": [],
     "model": {
       "asset": "plantSmall2",
+      "source": "qiju",
       "height": 0.31,
       "layer": "surface"
     }
@@ -1084,6 +1087,7 @@
     "capabilities": [],
     "model": {
       "asset": "loungeSofaLong",
+      "source": "qiju",
       "height": 0.9,
       "supportHeight": 0.4
     }
@@ -1613,6 +1617,7 @@
     "capabilities": [],
     "model": {
       "asset": "plantSmall3",
+      "source": "qiju",
       "height": 0.38,
       "layer": "surface"
     }

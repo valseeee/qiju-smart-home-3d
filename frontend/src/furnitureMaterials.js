@@ -21,6 +21,12 @@ export function repeatMap(texture){
 }
 function finish(asset,hex,wood,linen){
   const part=palette[hex];
+  if(/^(pottedPlant|plantSmall[1-3])$/.test(asset)){
+    const leaf=parseInt(hex.slice(2,4),16)>parseInt(hex.slice(0,2),16);
+    return leaf?{color:'#'+hex,roughness:.68,side:DoubleSide}:{color:'#'+hex,roughness:.84};
+  }
+  if(asset==='loungeSofaLong'&&['786652','685541'].includes(hex))
+    return {color:'#'+hex,map:wood,roughness:.56};
   if(asset==='qijuArchMirror'){
     if(['9fb8b5','c3d5d1'].includes(hex))return {color:'#d2dbd6',metalness:1,roughness:.07};
     return {color:'#a5865c',metalness:.78,roughness:.32};

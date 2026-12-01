@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import DeviceModel, {bulbTint,softDisc} from './DeviceModels.jsx';
 import {DETAIL_URLS,furnishedScene} from './furnitureMaterials.js';
 import Architecture from './Architecture.jsx';
+import IndoorCamera,{GardenView} from './IndoorCamera.jsx';
 import DeviceLayer from './DeviceLayer.jsx';
 import {clipWall,elevation,wallHeight} from './layout.js';
 
@@ -152,7 +153,7 @@ function nearbyWall(item,walls){
   return nearest;
 }
 
-function Lighting({home,room,types,dusk}){
+function Lighting({home,room,types,dusk,inside}){
   const {scene,gl,invalidate,size}=useThree();
   const target=useMemo(()=>new Object3D(),[]);
   useLayoutEffect(()=>{
@@ -179,7 +180,7 @@ function Lighting({home,room,types,dusk}){
   return <>
     <primitive object={target} position={[x,0,z]}/>
     <hemisphereLight args={[dusk?'#c4cfe3':'#f9f8f2',dusk?'#81878a':'#c2b4a5',dusk?.60:.82]}/>
-    <directionalLight target={target} position={dusk?[x-6,8,z-5]:[x-7,12,z+5]} color={dusk?'#b6c6d5':'#fff3e2'}
+    <directionalLight target={target} position={dusk?[x-6,8,z-5]:[x-7,inside?7.2:12,z+5]} color={dusk?'#b6c6d5':'#fff3e2'}
       intensity={dusk?.61:2.10} castShadow shadow-mapSize={[resolution,resolution]} shadow-radius={4}
       shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10}
       shadow-normalBias={.016} shadow-bias={-.00016}/>
@@ -240,15 +241,16 @@ function ReadyFrame({tracker,show}){
   });
   return null;
 }
-export default function House3D({home,selected,focus,view,low,tool,onPick,onPoint,onMove,onFlat,onDropModel,mounting,anchor,labels,dusk=false}) {
+export default function House3D({home,selected,focus,view,low,tool,onPick,onPoint,onMove,onFlat,onDropModel,mounting,anchor,labels,dusk=false,shot,onBearing}) {
   const room=home.rooms.find(r=>r.id===focus);
+  const inside=!!shot,isolated=inside?undefined:room;
   const visibleWalls=useMemo(()=>home.walls.map(w=>clipWall(w,room)).filter(Boolean),[home.walls,room]);
   const types=useMemo(()=>new Map(home.types.map(t=>[t.id,t])),[home.types]);
   const visible=home.items.flatMap(item=>{
     const type=types.get(item.typeId),model=type.model,chosen=selected===item.id;
-    if(room&&item.roomId!==room.id&&!(model.mount&&item.x>=room.x&&item.x<=room.x+room.width&&item.y>=room.y&&item.y<=room.y+room.depth))return [];
+    if(isolated&&item.roomId!==isolated.id&&!(model.mount&&item.x>=isolated.x&&item.x<=isolated.x+isolated.width&&item.y>=isolated.y&&item.y<=isolated.y+isolated.depth))return [];
     let clipHeight;
-    if(low&&!chosen){
+    if(low&&!inside&&!chosen){
       if(model.layer==='ceiling')return [];
       if(model.layer==='wall'){
         const wall=item.wallId?visibleWalls.find(w=>w.id===item.wallId):nearbyWall(item,visibleWalls);
@@ -261,28 +263,29 @@ export default function House3D({home,selected,focus,view,low,tool,onPick,onPoin
     }
     return [{item,type,clipHeight,chosen}];
   });
-  const signature=JSON.stringify([home.name,focus,low,dusk,(room?[room]:home.rooms).map(r=>[r.id,r.floorFinish]),visible.map(({item})=>[item.id,item.typeId])]);
-  const tracker=useMemo(()=>({waiting:new Set(['architecture',...visible.map(v=>'item:'+v.item.id)]),reported:false}),[signature]);
+  const signature=JSON.stringify([home.name,focus,low,dusk,shot?.eye,(isolated?[isolated]:home.rooms).map(r=>[r.id,r.floorFinish]),visible.map(({item})=>[item.id,item.typeId])]);
+  const tracker=useMemo(()=>({waiting:new Set(['architecture',...(inside?['outlook']:[]),...visible.map(v=>'item:'+v.item.id)]),reported:false}),[signature]);
   const [painted,showPainted]=useState(null),ready=painted===tracker;
   return <ViewError onFlat={onFlat}><div className="house-render" data-scene-ready={ready} data-visible-models={visible.length} aria-busy={!ready} style={{position:'absolute',inset:0}}>
     <Canvas orthographic frameloop="demand" dpr={[1,1.55]} shadows={{type:PCFShadowMap}}
     gl={{antialias:true,powerPreference:'high-performance'}} camera={{near:.1,far:120}}
     fallback={<div className="view-error"><p>此浏览器无法创建 WebGL 画布。</p><button onClick={onFlat}>打开平面图</button></div>}>
     <color attach="background" args={[dusk?'#393e43':'#e7e3db']}/>
-    <Lighting {...{home,room,types,dusk}}/>
-    <group onClick={e=>{if(e.delta<=4){stop(e);const p=(mounting&&wallHit(e))||groundPoint(e);if(p)onPoint(p.x,p.z);}}}>
-      <Suspense fallback={null}><Architecture home={home} focus={focus} low={low}/><ReadyPart tracker={tracker} id="architecture"/></Suspense>
-      <mesh rotation={[-Math.PI/2,0,0]} position={[6,-.454,4]} receiveShadow><planeGeometry args={[100,100]}/>
-        <shadowMaterial color={dusk?'#11171c':'#756e65'} opacity={dusk?.36:.23} depthWrite={false}/></mesh>
+    <Lighting {...{home,room,types,dusk,inside}}/>
+    {inside&&<Suspense fallback={null}><GardenView dusk={dusk}/><ReadyPart tracker={tracker} id="outlook"/></Suspense>}
+    <group onClick={e=>{if(e.delta<=4){stop(e);if(!inside){const p=(mounting&&wallHit(e))||groundPoint(e);if(p)onPoint(p.x,p.z);}}}}>
+      <Suspense fallback={null}><Architecture home={home} focus={isolated?.id} low={low&&!inside} inside={inside}/><ReadyPart tracker={tracker} id="architecture"/></Suspense>
+      {!inside&&<mesh rotation={[-Math.PI/2,0,0]} position={[6,-.454,4]} receiveShadow><planeGeometry args={[100,100]}/>
+        <shadowMaterial color={dusk?'#11171c':'#756e65'} opacity={dusk?.36:.23} depthWrite={false}/></mesh>}
     </group>
     <ContactShadows {...{home,room,types}}/>
     {visible.map(({item,type,clipHeight,chosen})=><Suspense key={item.id} fallback={null}>
-      <Model {...{item,type,home,tool,onPick,onPoint,onMove,dusk,clipHeight}} selected={chosen}/>
+      <Model {...{item,type,home,tool,onPick,onPoint,onMove,dusk,clipHeight}} selected={!inside&&chosen}/>
       <ReadyPart tracker={tracker} id={'item:'+item.id}/>
     </Suspense>)}
     {anchor&&<mesh position={[anchor.x,.065,anchor.y]}><sphereGeometry args={[.12,12,8]}/><meshBasicMaterial color="#d37541"/></mesh>}
-    {labels&&tool==='select'&&<DeviceLayer home={home} focus={focus} select={onPick}/>}
-    <CameraRig view={view} room={room} editing={tool!=='select'} onDropModel={onDropModel} types={home.types}/>
+    {!inside&&labels&&tool==='select'&&<DeviceLayer home={home} focus={focus} select={onPick}/>}
+    {inside?<IndoorCamera shot={shot} reset={view} onBearing={onBearing}/>:<CameraRig view={view} room={room} editing={tool!=='select'} onDropModel={onDropModel} types={home.types}/>}
     <ReadyFrame tracker={tracker} show={showPainted}/>
   </Canvas>{!ready&&<span className="scene-loading" role="status"
     style={{position:'absolute',left:'50%',bottom:12,transform:'translateX(-50%)',pointerEvents:'none',padding:'4px 10px',borderRadius:4,whiteSpace:'nowrap',background:'#faf7efed',color:'#524d42',fontSize:12}}>正在载入空间模型…</span>}</div></ViewError>;

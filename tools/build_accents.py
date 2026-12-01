@@ -26,7 +26,7 @@ class Mesh:
     def rectangle(self, x, y, width, height, back, front, colour):
         self.extrude([(x, y), (x+width, y), (x+width, y+height), (x, y+height)], back, front, colour)
 
-    def write(self, name):
+    def write(self, name, front=1):
         obj, mtl, projected = [], [], []
         colours = sorted({colour for _, colour in self.faces})
         for colour in colours:
@@ -46,9 +46,9 @@ class Mesh:
             obj.extend(['vn '+' '.join(map(str, n)), 'usemtl c'+colour,
                         'f '+' '.join(f'{j}//{i}' for j in range(start, start+len(face)))])
             start += len(face)
-            xy = [(.94*x-.34*z, -.94*y+.12*x+.32*z) for x,y,z in face]
-            depth = sum(.34*x+.32*y+.90*z for x,y,z in face)/len(face)
-            shade = .78+.22*max(0,-.28*n[0]+.48*n[1]+.83*n[2])
+            xy = [(front*(.94*x-.34*z), -.94*y+front*(.12*x+.32*z)) for x,y,z in face]
+            depth = sum(.32*y+front*(.34*x+.90*z) for x,y,z in face)/len(face)
+            shade = .78+.22*max(0,.48*n[1]+front*(-.28*n[0]+.83*n[2]))
             rgba = tuple(round(int(colour[k:k+2],16)*shade) for k in (0,2,4))+(255,)
             projected.append((depth,xy,rgba))
         (OUT/(name+'.glb')).write_bytes(glb('\n'.join(obj),'\n'.join(mtl),None,'Original geometry by the Qiju project'))
