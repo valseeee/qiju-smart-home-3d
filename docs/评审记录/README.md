@@ -14,7 +14,7 @@
 
 | 日期 | 主题 | 分支 → 基线 | PR | 状态 |
 | --- | --- | --- | --- | --- |
-| 2026-12-16 | 课程交付文档（需求规格 / 测试报告 / 用户手册） | `feature/course-docs` → `feature/home3d-course` | 见 PR 链接 | 待评审 |
+| 2026-12-16 | 课程交付文档（需求规格 / 测试报告 / 用户手册） | `feature/course-docs` → `feature/home3d-course` | [#2](https://github.com/valseeee/qiju-smart-home-3d/pull/2) | 待评审 |
 | 2026-12-01 | 三维工作台（14 提交，已有 PR） | `feature/home3d-course` → `main` | [#1](https://github.com/valseeee/qiju-smart-home-3d/pull/1) | 待评审（尚无 review 记录） |
 
 > 备注：PR #1 从 12 月 1 日开出后尚未收到他人评审。按指导书要求，需要另一位组员补评审与联调记录；本次 PR 不代替该评审。
