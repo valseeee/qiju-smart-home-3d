@@ -294,3 +294,8 @@ button.switch, button.switch.on, button.switch:hover:not(:disabled), button.swit
 @media (prefers-reduced-motion: reduce) {
   .switch i, .switch::before { transition: none; }
 }
+
+/* 场景运行撤销记录 */
+.run-history .revert { margin: 6px 0 10px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 2px; }
+.run-history .revert > small { display: block; color: var(--accent); font-weight: 600; }
+.run-history .revert .steps { margin: 6px 0 0; }

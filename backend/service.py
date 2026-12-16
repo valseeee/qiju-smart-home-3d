@@ -402,12 +402,65 @@ class Home:
 
     def _execute(self,step,request_id,source,protect_after=None):
         try:
+            if source=='scene':
+                # 记录执行瞬间的旧值：预演时的 before 是计划值，执行前的实际状态可能已变。
+                with self.store.transaction() as db:
+                    current=self.store.get(db,'item',step['itemId'])
+                if current:
+                    step['connection']=current['connection']
+                    if step.get('key') in current.get('state',{}):
+                        step['before']=current['state'][step['key']]
+                    else:
+                        step.pop('before',None)
             result=self.control.command(step['itemId'],step['key'],step['value'],request_id,source,protect_after)
             step.update(status=result['status'],message=result['message'])
             if result['status']=='skipped':
                 step['protected']=True
         except Problem as exc:
             step.update(status='failed',message=str(exc))
+
+    def revert_scene_run(self,ident):
+        """把一次已结束的场景运行中成功下发的动作改回执行前的值。
+
+        只撤销：状态仍等于场景写入值的步骤；被后续手动/自动操作改过的设备保持现状并记为跳过。
+        同一运行记录只能撤销一次，重复调用返回原记录。
+        """
+        s=self.store
+        with self.lock:
+            with s.transaction() as db:
+                run=s.get(db,'scene_run',ident)
+                if not run:
+                    raise Problem('场景运行记录不存在。',404)
+                if run.get('revertedAt'):
+                    return run
+                if run['status']=='running' or any(r['status']=='running' for r in s.all(db,'scene_run')):
+                    raise Problem('有场景仍在执行，请等它结束或终止后再撤销。',409)
+                undoable=[(i,step) for i,step in enumerate(run['steps'])
+                          if step.get('status')=='success' and step.get('before') is not None]
+                if not undoable:
+                    raise Problem('这次场景没有可撤销的动作。',409)
+            results=[]
+            for i,step in undoable:
+                with s.transaction() as db:
+                    current=s.get(db,'item',step['itemId'])
+                name=step.get('name') or step['itemId']
+                row={'itemId':step['itemId'],'name':name,'key':step['key'],'value':step['before']}
+                if not current:
+                    results.append({**row,'status':'skipped','message':'设备已不存在，未撤销。'})
+                    continue
+                if current['state'].get(step['key'])!=step['value']:
+                    results.append({**row,'status':'skipped','message':'场景之后设备状态已变化，未覆盖新值。'})
+                    continue
+                try:
+                    result=self.control.command(step['itemId'],step['key'],step['before'],ident+'-undo-'+str(i),'undo')
+                    results.append({**row,'status':result['status'],'message':result['message']})
+                except Problem as exc:
+                    results.append({**row,'status':'failed','message':str(exc)})
+            run['revertedAt']=time.time()
+            run['revert']=results
+            with s.transaction(write=True) as db:
+                s.put(db,'scene_run',run)
+            return run
 
     @staticmethod
     def readings(p):
