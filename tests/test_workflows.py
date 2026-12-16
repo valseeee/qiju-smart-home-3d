@@ -363,5 +363,53 @@ class Workflows(unittest.TestCase):
             self.assertEqual(demo['suggestions'][0]['count'],4)
 
 
+    def test_scene_run_can_be_reverted_once(self):
+        scene=self.home.scene_config('test-undo',{'name':'撤销测试','description':'撤销一次场景','condition':'any',
+            'steps':[{'type':'lamp','room':'客厅','key':'brightness','value':15,'delay':0}]})
+        before=self.item('light')['state']['brightness']
+        run=self.home.start_scene(scene['id'])
+        done=self.completed(run['id'])
+        self.assertEqual(done['status'],'success')
+        self.assertEqual(done['steps'][0]['before'],before)
+        self.assertEqual(self.item('light')['state']['brightness'],15)
+        reverted=self.home.revert_scene_run(run['id'])
+        self.assertEqual(self.item('light')['state']['brightness'],before)
+        self.assertTrue(reverted['revertedAt'])
+        self.assertEqual(reverted['revert'][0]['status'],'success')
+        self.assertEqual(reverted['revert'][0]['value'],before)
+        # 同一运行只撤销一次：重复调用不再发命令、不再改状态
+        count=len(self.home.snapshot()['commands'])
+        again=self.home.revert_scene_run(run['id'])
+        self.assertEqual(again['revertedAt'],reverted['revertedAt'])
+        self.assertEqual(len(self.home.snapshot()['commands']),count)
+        undo=[c for c in self.home.snapshot()['commands'] if c['source']=='undo']
+        self.assertEqual(len(undo),1)
+        self.assertEqual(undo[0]['value'],before)
+        # 撤销是用户意图：写回执，且记入手动接管，600 秒内自动策略让位
+        self.assertGreater(self.item('light')['holdUntil'],time.time())
+
+    def test_scene_revert_skips_devices_changed_afterwards(self):
+        scene=self.home.scene_config('test-undo-2',{'name':'撤销保护','description':'变化后不覆盖','condition':'any',
+            'steps':[{'type':'lamp','room':'客厅','key':'brightness','value':20,'delay':0}]})
+        run=self.home.start_scene(scene['id'])
+        self.completed(run['id'])
+        self.assertEqual(self.item('light')['state']['brightness'],20)
+        self.home.command('light',{'key':'brightness','value':55,'requestId':'after-scene'})
+        reverted=self.home.revert_scene_run(run['id'])
+        self.assertEqual(reverted['revert'][0]['status'],'skipped')
+        self.assertEqual(self.item('light')['state']['brightness'],55)
+
+    def test_scene_revert_requires_finished_undoable_run(self):
+        with self.assertRaises(Problem):
+            self.home.revert_scene_run('missing-run')
+        scene=self.home.scene_config('test-undo-3',{'name':'无动作','description':'只有不存在的设备','condition':'any',
+            'steps':[{'type':'lamp','room':'不存在的房间','key':'power','value':True,'delay':0}]})
+        run=self.home.start_scene(scene['id'])
+        self.completed(run['id'])
+        with self.assertRaises(Problem) as caught:
+            self.home.revert_scene_run(run['id'])
+        self.assertEqual(caught.exception.status,409)
+
+
 if __name__=='__main__':
     unittest.main()

@@ -238,6 +238,11 @@ def cancel_scene(ident: str, h: House):
     return h.cancel_scene(ident)
 
 
+@api.post('/scene-runs/{ident}/revert')
+def revert_scene_run(ident: str, h: House):
+    return h.revert_scene_run(ident)
+
+
 @api.post('/scenes')
 def new_scene(h: House, p: Data):
     return h.scene_config(uid(), p)

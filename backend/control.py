@@ -57,7 +57,7 @@ class Control:
                       'value':value,'source':source,'status':status,'message':message,'time':now}
             if status == 'success':
                 item.update(state=state,updatedAt=now)
-                if source in {'manual','language'}:
+                if source in {'manual','language','undo'}:
                     item.update(holdUntil=now+600,lastManualAt=now)
                 store.put(db,'item',item)
                 store.add_log(db,item)

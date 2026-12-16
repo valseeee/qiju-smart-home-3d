@@ -5,14 +5,17 @@ import {Steps} from './Editors.jsx';
 import {api,formatTime,word} from './api.js';
 import Plan from './Plan.jsx';
 
-const sources={manual:'手动',language:'管家',scene:'场景',automatic:'自适应'};
+const sources={manual:'手动',language:'管家',scene:'场景',automatic:'自适应',undo:'撤销'};
 const severity=s=>['failed','timeout','partial','interrupted','blocked'].includes(s)?'issue':['success','complete','returned'].includes(s)?'live':'idle';
 function Outcome({status}){return <span className={'item-state '+severity(status)}><i/>{word(status)}</span>;}
 
 export function Runs({home,mutate}){
   return <section className="panel sheet run-history"><header className="spread"><h2>场景执行记录</h2><small>最近 {home.runs.length} 次</small></header>
     {home.runs.length?home.runs.map((r,i)=><details key={r.id} open={i===0||undefined}><summary><b>{r.name}</b><time dateTime={new Date(r.startedAt*1000).toISOString()}>{new Date(r.startedAt*1000).toLocaleDateString('zh-CN')} {formatTime(r.startedAt)}</time><Outcome status={r.status}/></summary>
-      {r.status==='running'&&<button onClick={()=>mutate('/scene-runs/'+r.id+'/cancel','POST',{},'已终止后续动作')}>终止后续动作</button>}<Steps steps={r.steps}/></details>):
+      {r.status==='running'&&<button onClick={()=>mutate('/scene-runs/'+r.id+'/cancel','POST',{},'已终止后续动作')}>终止后续动作</button>}
+      {r.status!=='running'&&!r.revertedAt&&r.steps.some(s=>s.status==='success'&&s.before!=null)&&<button onClick={()=>mutate('/scene-runs/'+r.id+'/revert','POST',{},'已撤销这次场景')}>撤销这次场景</button>}
+      {r.revert&&<div className="revert"><small>撤销记录 · {formatTime(r.revertedAt)}</small><ol className="steps">{r.revert.map((s,j)=><li key={j}><div><b>{s.name}</b><span>{({power:'电源',brightness:'亮度',target_temp:'设温',position:'开合度',mode:'模式',fan_speed:'风速',color_temp:'色温'})[s.key]||s.key} · 恢复为 {word(s.value)}</span></div><small>{word(s.status)} · {s.message}</small></li>)}</ol></div>}
+      <Steps steps={r.steps}/></details>):
       <div className="decision-empty"><ClipboardList size={22}/><p>执行一次场景后，可在此查看每一步的结果。</p></div>}</section>;
 }
 
